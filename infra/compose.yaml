@@ -1,0 +1,25 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-local-root-password}
+      MYSQL_DATABASE: livestream
+      MYSQL_USER: livestream
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-local-password}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  srs:
+    image: ossrs/srs:6
+    ports:
+      - "127.0.0.1:${SRS_RTMP_PORT:-1935}:1935"
+      - "127.0.0.1:${SRS_HTTP_PORT:-8088}:8080"
+      - "127.0.0.1:${SRS_API_PORT:-1985}:1985"
+volumes:
+  mysql-data:
