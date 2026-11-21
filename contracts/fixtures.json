@@ -1,0 +1,534 @@
+{
+  "http": [
+    {
+      "case": "register",
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "request": {
+        "username": "alice",
+        "password": "test-password"
+      },
+      "status": 201,
+      "response": {
+        "userId": "A",
+        "username": "alice",
+        "roles": [
+          "VIEWER"
+        ]
+      },
+      "setCookie": "LS_SESSION=<opaque>; Path=/; HttpOnly; Secure; SameSite=Lax"
+    },
+    {
+      "case": "login",
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "request": {
+        "username": "alice",
+        "password": "test-password"
+      },
+      "status": 200,
+      "response": {
+        "userId": "A",
+        "username": "alice",
+        "roles": [
+          "VIEWER"
+        ]
+      },
+      "setCookie": "LS_SESSION=<opaque>; Path=/; HttpOnly; Secure; SameSite=Lax"
+    },
+    {
+      "case": "enter R1",
+      "method": "GET",
+      "path": "/api/v1/rooms/R1",
+      "status": 200,
+      "response": {
+        "room": {
+          "roomId": "R1",
+          "hostId": "H",
+          "title": "房间一",
+          "coverUrl": null,
+          "status": "LIVE"
+        },
+        "sessionId": "S1",
+        "playbackUrl": "https://media.example.test/live/R1.m3u8",
+        "onlineCount": 2,
+        "asOf": "2026-11-21T10:00:00Z"
+      }
+    },
+    {
+      "case": "switch R2",
+      "method": "GET",
+      "path": "/api/v1/rooms/R2",
+      "status": 200,
+      "response": {
+        "room": {
+          "roomId": "R2",
+          "hostId": "H",
+          "title": "房间二",
+          "coverUrl": null,
+          "status": "LIVE"
+        },
+        "sessionId": "S2",
+        "playbackUrl": "https://media.example.test/live/R2.m3u8",
+        "onlineCount": 2,
+        "asOf": "2026-11-21T10:00:00Z"
+      }
+    },
+    {
+      "case": "stopped",
+      "method": "GET",
+      "path": "/api/v1/rooms/R1",
+      "status": 200,
+      "response": {
+        "room": {
+          "roomId": "R1",
+          "hostId": "H",
+          "title": "房间一",
+          "coverUrl": null,
+          "status": "OFFLINE"
+        },
+        "sessionId": null,
+        "playbackUrl": null,
+        "onlineCount": 2,
+        "asOf": "2026-11-21T10:00:00Z"
+      }
+    },
+    {
+      "case": "unauthorized moderation",
+      "method": "POST",
+      "path": "/api/v1/rooms/R1/mutes",
+      "request": {
+        "userId": "A",
+        "until": "2026-11-21T11:00:00Z",
+        "reason": "test"
+      },
+      "status": 403,
+      "response": {
+        "code": "FORBIDDEN",
+        "message": "Forbidden",
+        "requestId": "http-1"
+      }
+    },
+    {
+      "case": "create room",
+      "method": "POST",
+      "path": "/api/v1/rooms",
+      "request": {
+        "title": "房间一",
+        "coverUrl": null
+      },
+      "status": 201,
+      "response": {
+        "roomId": "R1",
+        "hostId": "H",
+        "title": "房间一",
+        "coverUrl": null,
+        "status": "LIVE"
+      }
+    },
+    {
+      "case": "start",
+      "method": "POST",
+      "path": "/api/v1/rooms/R1/live-sessions",
+      "request": {},
+      "status": 201,
+      "response": {
+        "room": {
+          "roomId": "R1",
+          "hostId": "H",
+          "title": "房间一",
+          "coverUrl": null,
+          "status": "LIVE"
+        },
+        "sessionId": "S1",
+        "playbackUrl": "https://media.example.test/live/R1.m3u8",
+        "onlineCount": 2,
+        "asOf": "2026-11-21T10:00:00Z"
+      }
+    },
+    {
+      "case": "stop",
+      "method": "DELETE",
+      "path": "/api/v1/rooms/R1/live-sessions/S1",
+      "status": 204
+    },
+    {
+      "case": "mute",
+      "method": "POST",
+      "path": "/api/v1/rooms/R1/mutes",
+      "request": {
+        "userId": "A",
+        "until": "2026-11-21T11:00:00Z",
+        "reason": "test"
+      },
+      "status": 201,
+      "response": {
+        "roomId": "R1",
+        "userId": "A",
+        "until": "2026-11-21T11:00:00Z"
+      }
+    },
+    {
+      "case": "expired login",
+      "method": "GET",
+      "path": "/api/v1/auth/session",
+      "status": 401,
+      "response": {
+        "code": "UNAUTHENTICATED",
+        "message": "Authentication required",
+        "requestId": "http-2"
+      },
+      "setCookie": "LS_SESSION=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
+    },
+    {
+      "case": "logout",
+      "method": "DELETE",
+      "path": "/api/v1/auth/session",
+      "status": 204,
+      "setCookie": "LS_SESSION=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
+    }
+  ],
+  "websocket": [
+    {
+      "case": "TC-01 switch",
+      "frames": [
+        {
+          "direction": "client",
+          "frame": {
+            "type": "subscribe",
+            "requestId": "q1",
+            "roomId": "R1",
+            "sessionId": "S1"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "subscribed",
+            "requestId": "q1",
+            "roomId": "R1",
+            "sessionId": "S1"
+          }
+        },
+        {
+          "direction": "client",
+          "frame": {
+            "type": "chat.send",
+            "requestId": "q2",
+            "clientMessageId": "c1",
+            "roomId": "R1",
+            "sessionId": "S1",
+            "text": "你好"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "chat.accepted",
+            "requestId": "q2",
+            "clientMessageId": "c1",
+            "messageId": "m1",
+            "roomId": "R1",
+            "sessionId": "S1"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "chat.message",
+            "messageId": "m1",
+            "clientMessageId": "c1",
+            "roomId": "R1",
+            "sessionId": "S1",
+            "userId": "A",
+            "text": "你好",
+            "sentAt": "2026-11-21T10:00:01Z"
+          }
+        },
+        {
+          "direction": "client",
+          "frame": {
+            "type": "unsubscribe",
+            "requestId": "q3",
+            "roomId": "R1",
+            "sessionId": "S1"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "unsubscribed",
+            "requestId": "q3",
+            "roomId": "R1",
+            "sessionId": "S1"
+          }
+        },
+        {
+          "direction": "client",
+          "frame": {
+            "type": "subscribe",
+            "requestId": "q4",
+            "roomId": "R2",
+            "sessionId": "S2"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "subscribed",
+            "requestId": "q4",
+            "roomId": "R2",
+            "sessionId": "S2"
+          }
+        }
+      ],
+      "assertions": [
+        "A receives m1 in R1",
+        "After unsubscribed q3 A does not receive B message in R1; B still does"
+      ]
+    },
+    {
+      "case": "TC-02 reconnect and stopped",
+      "steps": [
+        "Connection is lost; server releases it after timeout.",
+        "Reconnect with valid cookie, GET /api/v1/rooms/R1 and subscribe R1/S1 again.",
+        "Host stops S1."
+      ],
+      "frames": [
+        {
+          "direction": "client",
+          "frame": {
+            "type": "subscribe",
+            "requestId": "r1",
+            "roomId": "R1",
+            "sessionId": "S1"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "subscribed",
+            "requestId": "r1",
+            "roomId": "R1",
+            "sessionId": "S1"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "room.closed",
+            "eventId": "e1",
+            "roomId": "R1",
+            "sessionId": "S1",
+            "reason": "STOPPED"
+          }
+        },
+        {
+          "direction": "client",
+          "frame": {
+            "type": "chat.send",
+            "requestId": "r2",
+            "clientMessageId": "c2",
+            "roomId": "R1",
+            "sessionId": "S1",
+            "text": "old"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "error",
+            "requestId": "r2",
+            "code": "STALE_SESSION",
+            "message": "STALE_SESSION",
+            "clientMessageId": "c2"
+          }
+        }
+      ]
+    },
+    {
+      "case": "TC-03 denial",
+      "frames": [
+        {
+          "direction": "client",
+          "frame": {
+            "type": "chat.send",
+            "requestId": "d1",
+            "clientMessageId": "d-c1",
+            "roomId": "R1",
+            "sessionId": "S1",
+            "text": "anonymous"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "error",
+            "requestId": "d1",
+            "code": "UNAUTHENTICATED",
+            "message": "UNAUTHENTICATED",
+            "clientMessageId": "d-c1"
+          }
+        },
+        {
+          "direction": "client",
+          "frame": {
+            "type": "chat.send",
+            "requestId": "d2",
+            "clientMessageId": "d-c2",
+            "roomId": "R1",
+            "sessionId": "S1",
+            "text": "muted"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "error",
+            "requestId": "d2",
+            "code": "MUTED",
+            "message": "MUTED",
+            "clientMessageId": "d-c2"
+          }
+        }
+      ]
+    },
+    {
+      "case": "TC-04 2 per second; length limit 5",
+      "frames": [
+        {
+          "direction": "client",
+          "frame": {
+            "type": "chat.send",
+            "requestId": "t1",
+            "clientMessageId": "tc1",
+            "roomId": "R1",
+            "sessionId": "S1",
+            "text": "ok"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "chat.accepted",
+            "requestId": "t1",
+            "clientMessageId": "tc1",
+            "messageId": "tm1",
+            "roomId": "R1",
+            "sessionId": "S1"
+          }
+        },
+        {
+          "direction": "client",
+          "frame": {
+            "type": "chat.send",
+            "requestId": "t2",
+            "clientMessageId": "tc2",
+            "roomId": "R1",
+            "sessionId": "S1",
+            "text": "ok"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "chat.accepted",
+            "requestId": "t2",
+            "clientMessageId": "tc2",
+            "messageId": "tm2",
+            "roomId": "R1",
+            "sessionId": "S1"
+          }
+        },
+        {
+          "direction": "client",
+          "frame": {
+            "type": "chat.send",
+            "requestId": "t3",
+            "clientMessageId": "tc3",
+            "roomId": "R1",
+            "sessionId": "S1",
+            "text": "ok"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "error",
+            "requestId": "t3",
+            "code": "RATE_LIMITED",
+            "message": "RATE_LIMITED",
+            "clientMessageId": "tc3"
+          }
+        },
+        {
+          "direction": "client",
+          "frame": {
+            "type": "chat.send",
+            "requestId": "t4",
+            "clientMessageId": "tc4",
+            "roomId": "R1",
+            "sessionId": "S1",
+            "text": "123456"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "error",
+            "requestId": "t4",
+            "code": "INVALID_MESSAGE",
+            "message": "INVALID_MESSAGE",
+            "clientMessageId": "tc4"
+          }
+        },
+        {
+          "direction": "client",
+          "frame": {
+            "type": "chat.send",
+            "requestId": "t5",
+            "clientMessageId": "tc5",
+            "roomId": "R1",
+            "sessionId": "S1",
+            "text": "ok"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "chat.accepted",
+            "requestId": "t5",
+            "clientMessageId": "tc5",
+            "messageId": "tm5",
+            "roomId": "R1",
+            "sessionId": "S1"
+          }
+        }
+      ],
+      "assertions": [
+        "t1 t2 t3 within one second; t4 tested separately with fresh quota; t5 after quota refresh",
+        "Accepted: 3; rejected: 2; broadcast: 3 in this controlled no-drop test"
+      ]
+    },
+    {
+      "case": "heartbeat",
+      "frames": [
+        {
+          "direction": "client",
+          "frame": {
+            "type": "ping",
+            "requestId": "p1"
+          }
+        },
+        {
+          "direction": "server",
+          "frame": {
+            "type": "pong",
+            "requestId": "p1",
+            "serverTime": "2026-11-21T10:00:00Z"
+          }
+        }
+      ]
+    }
+  ]
+}
