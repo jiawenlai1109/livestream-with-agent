@@ -1,0 +1,10 @@
+/.local/
+target/
+/web/node_modules/
+/web/dist/
+/output/
+
+.env
+.env.*
+!.env.example
+!.env.sample
