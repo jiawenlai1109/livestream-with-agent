@@ -385,6 +385,13 @@ class SocketHub extends TextWebSocketHandler {
       }
   }
 
+  synchronized void giftDisplay(String room, String sid, Map<String, Object> event) {
+    var current = state.room(room);
+    if (!"LIVE".equals(current.status()) || !sid.equals(current.sessionId())) return;
+    for (Conn c : new ArrayList<>(conns.values()))
+      if (room.equals(c.room) && sid.equals(c.sid)) send(c, event);
+  }
+
   synchronized void closeToken(String token) {
     for (Conn c : new ArrayList<>(conns.values()))
       if (token.equals(c.token)) {

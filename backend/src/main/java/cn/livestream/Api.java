@@ -228,7 +228,9 @@ class OriginFilter extends OncePerRequestFilter {
       HttpServletRequest req, HttpServletResponse res, FilterChain chain)
       throws ServletException, IOException {
     if (req.getRequestURI().startsWith("/api/")
-        && !List.of("GET", "HEAD", "OPTIONS").contains(req.getMethod())) {
+        && !List.of("GET", "HEAD", "OPTIONS").contains(req.getMethod())
+        && !(req.getMethod().equals("POST")
+            && req.getRequestURI().equals("/api/v1/payments/simulated/notifications"))) {
       if (!origin.equals(req.getHeader("Origin"))) {
         res.setStatus(403);
         res.setContentType("application/json");

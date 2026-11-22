@@ -1,4 +1,4 @@
-# P10 后端
+# LiveStream 后端
 
 Java 25、Spring Boot、MySQL 8、Flyway。单节点实现：账号、房间、直播会话和管理记录保存在数据库；登录凭据、匿名访客标识、连接和限流保存在进程内，重启会使 Cookie 失效并断开连接。不能通过增加实例实现共享会话或跨节点广播。流媒体由外部 SRS 提供，开播不创建或验证推流。
 
@@ -23,3 +23,11 @@ $env:LS_SEED_OPERATOR_PASSWORD='local-ops-password'
 `LS_PLAYBACK_BASE` 默认为 `http://localhost:8088/live/`，播放地址为该前缀加 `<roomId>.m3u8`，推流名须与房间 ID 一致。默认聊天每用户每秒 5 条、最多 200 Unicode code points，可通过 `LS_CHAT_LIMIT`、`LS_CHAT_LENGTH` 改为 TC-04 的 2 和 5；连接活动超时默认 75 秒（`LS_SOCKET_TIMEOUT_SECONDS`），回收每 5 秒执行；同一账号连接按账号去重，匿名访客在当前进程内以服务端签发 Cookie 去重。单机上限 10000 连接，每连接最多 10000 个不同 requestId；帧上限 8192 字节。握手及登录/注册分别按直连 IP 每分钟最多 60 次，部署在反向代理后会共享代理地址，需配合网关的可信客户端限流。每连接发送队列默认 128 帧（`LS_SOCKET_QUEUE_CAPACITY`），有独立虚拟线程顺序发送；队列溢出或发送失败只关闭该连接。慢客户端会丢失排队消息并须重连，消息不补发。业务状态锁仍串行处理入队及广播，尚未进行容量测试。
 
 运行 `./scripts/maven.ps1 -pl backend -am verify`；测试使用 H2 和模拟 WebSocket，不能替代真实 MySQL、SRS 和双浏览器的验收。
+
+## M2 钱包与可靠消息
+
+Flyway 从 V2 创建 Outbox，从 V3 创建钱包、流水、礼物、充值单与支付记录。钱包与交易接口见 [M2 契约](../contracts/m2.md)。新的本地数据库包含单价 80 币的示例礼物 `rose`。
+
+模拟支付渠道通过部署环境设置 `LS_PAYMENT_SECRET`，使用相同密钥对通知的原始 UTF-8 JSON 字节计算 HMAC-SHA-256。密钥为空时回调拒绝认证。充值单的支付窗口为 15 分钟，回调以订单保存的实付金额、币种和到账币数为准。券服务由 P21 接入，P20 已预留和交易共用事务的预占与核销接口。
+
+默认保留待投递事件。运行收益投影及直播礼物帧的完整链路需要启用 [RabbitMQ 本地配置](../infra/rabbitmq.md)。
