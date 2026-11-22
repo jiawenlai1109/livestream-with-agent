@@ -542,3 +542,98 @@ footer {
     margin-bottom: 22px;
   }
 }
+.wallet {
+  padding: 22px;
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+.wallet h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.wallet h3 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+.wallet .section-heading p {
+  margin: 8px 0 18px;
+  color: #526a59;
+}
+.wallet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.wallet-grid section {
+  border-top: 1px solid #edf0eb;
+  padding-top: 16px;
+  min-width: 0;
+}
+.wallet label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 12px 0 6px;
+}
+.wallet input,
+.wallet select {
+  width: 100%;
+}
+select {
+  font: inherit;
+  border: 1px solid #e4eae1;
+  background: #f9faf7;
+  color: #25332b;
+  border-radius: 8px;
+  padding: 12px;
+}
+select:focus-visible {
+  outline: 3px solid #b7df58;
+  outline-offset: 2px;
+}
+.hint,
+.wallet-list,
+.quote,
+.wallet-notice,
+.gift-feed {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.hint {
+  color: #63776a;
+}
+.wallet-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.wallet-list li {
+  padding: 7px 0;
+  border-bottom: 1px solid #edf0eb;
+}
+.wallet-list small {
+  color: #63776a;
+}
+.quote,
+.wallet-notice {
+  background: #f1f6e9;
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.gift-feed {
+  padding: 8px 16px;
+  color: #526a2d;
+  background: #f4f8ed;
+  overflow-wrap: anywhere;
+}
+.gift-feed p {
+  margin: 4px 0;
+}
+@media (max-width: 600px) {
+  .wallet-grid {
+    grid-template-columns: 1fr;
+  }
+}

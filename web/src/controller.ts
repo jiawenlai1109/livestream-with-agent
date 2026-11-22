@@ -24,6 +24,40 @@ export interface Chat {
   roomId: string
   sessionId: string
 }
+export interface GiftFrame {
+  type: 'gift.display'
+  eventId: string
+  roomId: string
+  sessionId: string
+  orderId: string
+  senderId: string
+  giftId: string
+  quantity: number
+  totalCoins: number
+  occurredAt: string
+}
+function isGiftFrame(frame: Frame): frame is GiftFrame {
+  return (
+    frame.type === 'gift.display' &&
+    [
+      'eventId',
+      'roomId',
+      'sessionId',
+      'orderId',
+      'senderId',
+      'giftId',
+      'occurredAt',
+    ].every(
+      (field) => typeof frame[field] === 'string' && frame[field].length > 0,
+    ) &&
+    Number.isSafeInteger(frame.quantity) &&
+    frame.quantity >= 1 &&
+    frame.quantity <= 100 &&
+    Number.isSafeInteger(frame.totalCoins) &&
+    frame.totalCoins > 0 &&
+    Number.isFinite(Date.parse(frame.occurredAt))
+  )
+}
 export class ApiError extends Error {
   code: string
   status: number
@@ -37,11 +71,15 @@ export async function api<T>(
   path: string,
   method = 'GET',
   body?: unknown,
+  idempotencyKey?: string,
 ): Promise<T> {
   const response = await fetch('/api/v1' + path, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!response.ok) {
@@ -75,6 +113,9 @@ export class RoomController {
   desired = ''
   subscribed: { roomId: string; sessionId: string } | null = null
   messages: Chat[] = []
+  gifts: GiftFrame[] = []
+  private giftEvents = new Set<string>()
+  private acceptingGifts = false
   status = '未连接'
   notice = ''
   user: User | null = null
@@ -132,6 +173,7 @@ export class RoomController {
   private resetSocket() {
     const socket = this.socket
     this.socket = null
+    this.acceptingGifts = false
     this.subscribed = null
     if (this.heartbeat) clearInterval(this.heartbeat)
     this.heartbeat = null
@@ -259,8 +301,13 @@ export class RoomController {
   async open(roomId: string) {
     roomId = roomId.trim()
     if (!roomId) return
-    if (this.desired !== roomId) this.snapshot = null
+    if (this.desired !== roomId) {
+      this.snapshot = null
+      this.gifts = []
+      this.giftEvents.clear()
+    }
     this.desired = roomId
+    this.acceptingGifts = false
     this.messages = []
     this.notice = ''
     this.generation++
@@ -287,6 +334,10 @@ export class RoomController {
       if (generation !== this.generation || roomId !== this.desired) return
       const fresh = await api<Snapshot>(`/rooms/${encodeURIComponent(roomId)}`)
       if (generation !== this.generation || roomId !== this.desired) return
+      if (this.snapshot && this.snapshot.sessionId !== fresh.sessionId) {
+        this.gifts = []
+        this.giftEvents.clear()
+      }
       this.snapshot = fresh
       this.update()
       if (this.snapshot.room.status === 'LIVE' && this.snapshot.sessionId) {
@@ -295,6 +346,7 @@ export class RoomController {
         this.subscribed = sub
         this.attempt = 0
         if (generation !== this.generation) return
+        this.acceptingGifts = true
         void this.refreshCount()
       }
       this.update()
@@ -372,7 +424,25 @@ export class RoomController {
       if (this.messages.length > 200) this.messages.shift()
       this.update()
     }
+    if (
+      isGiftFrame(frame) &&
+      this.acceptingGifts &&
+      this.subscribed?.roomId === frame.roomId &&
+      this.subscribed?.sessionId === frame.sessionId &&
+      !this.giftEvents.has(frame.eventId)
+    ) {
+      this.giftEvents.add(frame.eventId)
+      // Keep ten times the visible 100 gifts to absorb normal replays without unbounded growth.
+      if (this.giftEvents.size > 1000)
+        this.giftEvents.delete(this.giftEvents.values().next().value!)
+      this.gifts.push(frame)
+      if (this.gifts.length > 100) this.gifts.shift()
+      this.update()
+    }
     if (frame.type === 'room.closed') {
+      this.gifts = []
+      this.giftEvents.clear()
+      this.acceptingGifts = false
       this.subscribed = null
       this.snapshot = {
         ...current,
@@ -423,6 +493,8 @@ export class RoomController {
     this.generation++
     this.snapshot = null
     this.messages = []
+    this.gifts = []
+    this.giftEvents.clear()
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
     this.resetSocket()

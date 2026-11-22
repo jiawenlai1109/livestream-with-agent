@@ -9,6 +9,7 @@ import {
   watch,
 } from 'vue'
 import type { HlsInstance } from './hls'
+import WalletPanel from './WalletPanel.vue'
 import {
   api,
   ApiError,
@@ -26,6 +27,7 @@ const state = computed(() => {
     status: room.status,
     desired: room.desired,
     messages: room.messages,
+    gifts: room.gifts,
     notice: room.notice,
   }
 })
@@ -317,6 +319,13 @@ onBeforeUnmount(() => {
             }}</span>
           </div>
         </div>
+        <WalletPanel
+          v-if="state.user"
+          :key="state.user.userId"
+          :user="state.user"
+          :snapshot="state.snapshot"
+          :desired="state.desired"
+        />
         <div v-if="canCreate || canManage" class="management panel">
           <div class="section-heading">
             <div><h2>直播管理</h2></div>
@@ -455,6 +464,17 @@ onBeforeUnmount(() => {
                 <p>{{ message.text }}</p>
               </div>
             </div>
+          </div>
+          <div
+            v-if="state.gifts.length"
+            class="gift-feed"
+            aria-label="礼物展示"
+            aria-live="polite"
+          >
+            <p v-for="gift in state.gifts" :key="gift.eventId">
+              {{ gift.senderId }} 送出 {{ gift.giftId }} ×
+              {{ gift.quantity }}（{{ gift.totalCoins }} 币）
+            </p>
           </div>
           <div v-if="state.notice || notice" class="notice" role="status">
             {{ state.notice || notice }}

@@ -174,3 +174,78 @@ test('browser offline closes the socket and online probes session before resubsc
   globalThis.fetch = originalFetch
   delete globalThis.window
 })
+test('gift display is deduplicated and fenced by room and live session', async () => {
+  snapshots = { R1: http('enter R1'), R2: http('switch R2') }
+  const c = new RoomController(() => {})
+  await c.open('R1')
+  current.open()
+  await tick()
+  ack(current, 'subscribed', current.sent.at(-1))
+  await tick()
+  const gift = {
+    type: 'gift.display',
+    eventId: 'event-1',
+    roomId: 'R1',
+    sessionId: c.snapshot.sessionId,
+    giftId: 'rose',
+    orderId: 'order-1',
+    senderId: 'viewer',
+    quantity: 1,
+    totalCoins: 80,
+    occurredAt: '2026-11-22T06:05:00Z',
+  }
+  current.frame(gift)
+  current.frame(gift)
+  assert.equal(c.gifts.length, 1)
+  current.frame({ ...gift, eventId: 'bad-frame', quantity: -1 })
+  current.frame({ ...gift, eventId: 'wrong-session', sessionId: 'old' })
+  assert.equal(c.gifts.length, 1)
+  const switching = c.open('R2')
+  await tick()
+  current.frame({ ...gift, eventId: 'late' })
+  assert.equal(c.gifts.length, 0)
+  ack(current, 'unsubscribed', current.sent.at(-1))
+  await tick()
+  ack(current, 'subscribed', current.sent.at(-1))
+  await switching
+  current.frame({ ...gift, eventId: 'later' })
+  assert.equal(c.gifts.length, 0)
+  c.exit()
+})
+test('gift replay cache survives same-session resubscription and remains bounded', async () => {
+  snapshots = { R1: http('enter R1') }
+  const c = new RoomController(() => {})
+  await c.open('R1')
+  current.open()
+  await tick()
+  ack(current, 'subscribed', current.sent.at(-1))
+  await tick()
+  const gift = {
+    type: 'gift.display',
+    eventId: 'same',
+    roomId: 'R1',
+    sessionId: c.snapshot.sessionId,
+    giftId: 'rose',
+    orderId: 'order',
+    senderId: 'viewer',
+    quantity: 1,
+    totalCoins: 80,
+    occurredAt: '2026-11-22T06:05:00Z',
+  }
+  current.frame(gift)
+  const reopening = c.open('R1')
+  await tick()
+  ack(current, 'unsubscribed', current.sent.at(-1))
+  await tick()
+  ack(current, 'subscribed', current.sent.at(-1))
+  await reopening
+  current.frame(gift)
+  assert.equal(c.gifts.length, 1)
+  for (let i = 0; i < 1100; i++)
+    current.frame({ ...gift, eventId: `event-${i}` })
+  assert.equal(c.gifts.length, 100)
+  assert.equal(c.giftEvents.size, 1000)
+  current.frame({ ...gift, eventId: 'event-1099' })
+  assert.equal(c.gifts.length, 100)
+  c.exit()
+})
