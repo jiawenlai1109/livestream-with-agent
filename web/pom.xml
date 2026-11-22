@@ -48,6 +48,11 @@
             </configuration>
           </execution>
           <execution>
+            <id>test</id>
+            <goals><goal>npm</goal></goals>
+            <configuration><arguments>test</arguments></configuration>
+          </execution>
+          <execution>
             <id>build</id>
             <goals>
               <goal>npm</goal>
