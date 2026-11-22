@@ -186,8 +186,7 @@ watch(
     el.removeAttribute('src')
     el.load()
     if (!url) return
-    if (el.canPlayType('application/vnd.apple.mpegurl')) el.src = url
-    else if (Hls.isSupported()) {
+    if (typeof Hls !== 'undefined' && Hls.isSupported()) {
       instance = new Hls()
       hls.value = instance
       instance.on(Hls.Events.ERROR, (_event, data) => {
@@ -196,7 +195,8 @@ watch(
       })
       instance.loadSource(url)
       instance.attachMedia(el)
-    } else playerError.value = '当前浏览器不支持 HLS 播放'
+    } else if (el.canPlayType('application/vnd.apple.mpegurl')) el.src = url
+    else playerError.value = '当前浏览器不支持 HLS 播放'
   },
   { immediate: true },
 )

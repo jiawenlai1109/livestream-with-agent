@@ -15,7 +15,7 @@ TC-01：两客户端进入 R1，A 切到 R2，B 在 R1 发送；确认 A 的“�
 
 开发 Origin 必须与后端 `LS_ORIGIN` 一致；默认是 `http://localhost:5173`，使用 `127.0.0.1` 时需同步修改该配置。
 
-播放器在支持原生 HLS 的浏览器上使用原生播放，否则使用本地 `public/vendor/hls-1.7.4.min.js`（HLS.js 1.7.4，Apache-2.0，许可证同目录）。流地址由服务器返回；实际播放仍取决于媒体服务、跨域和浏览器支持。播放器可能需要用户点击播放。开发环境的本地 HTTP Cookie 例外、SRS 跨域及代理外部 Origin 由后端/基础设施配置。
+播放器在支持 Media Source Extensions 的浏览器上优先使用本地 `public/vendor/hls-1.7.4.min.js`（HLS.js 1.7.4，Apache-2.0，许可证同目录），其余浏览器尝试原生 HLS。流地址由服务器返回，播放取决于媒体服务、跨域和浏览器支持。用户可以通过播放器控件开始播放。开发环境的本地 HTTP Cookie 例外、SRS 跨域及代理外部 Origin 由后端和基础设施配置。
 
 ## 验证范围
 

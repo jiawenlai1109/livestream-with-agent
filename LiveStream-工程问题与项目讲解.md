@@ -92,11 +92,11 @@
 
 ## 12 HLS 播放兼容与异步清理
 
-- **问题** 有些浏览器支持直接播放 HLS，有些需要通过 Media Source Extensions。切房时旧的异步播放器初始化可能晚到。实际关播后，Chrome 曾保留已暂停视频的 `currentSrc` 元数据。
-- **方式与技术** 原生 HLS 优先，HLS.js 作为回退。使用 Vue watcher 清理控制播放器生命周期。
-- **具体操作** 根据 `video.canPlayType` 选择原生 HLS 或 HLS.js。等待 Vue 更新 DOM 前注册旧任务清理。用播放地址作为播放器组件的 key，切换地址时重新创建视频元素，关播时卸载。HLS.js 发行包下载遇到环境阻塞，项目内保留了固定版本的发行文件和许可证，来源与 SHA-256 见[Web 说明](web/README.md)。
+- **问题** 有些浏览器支持直接播放 HLS，有些通过 Media Source Extensions 播放。最终复验中，Chrome 原生 HLS 能读出视频宽度，实际播放同一 SRS 流时出现 `DEMUXER_ERROR_COULD_NOT_PARSE`，播放时间停在 0 秒。切房还需要防止旧播放器的异步初始化晚到，关播后清除旧媒体。
+- **方式与技术** 支持 Media Source Extensions 时优先使用 HLS.js，其余浏览器尝试原生 HLS。用 Vue watcher 控制播放器生命周期。
+- **具体操作** 先检查 `Hls.isSupported()`，再用 `video.canPlayType` 判断原生 HLS。等待 Vue 更新 DOM 前注册旧任务清理。用播放地址作为播放器组件的 key，切换地址时重新创建视频元素，关播时卸载。用真实浏览器同时检查 `videoWidth`、`paused` 与采样间隔内 `currentTime` 的变化。项目内固定 HLS.js 发行版本，来源与许可见[Web 说明](web/README.md)。
 - **原理** HLS 主清单指向一个或多个媒体清单，媒体清单再列出分片。原生播放器或 MSE 客户端依次读取这些资源。旧 watcher 被取消后，即使异步操作完成，也无法重新绑定旧地址或覆盖当前错误提示。
-- **效果与证据** 两路合成 RTMP 的 HLS 主清单、媒体清单、分片均返回 200。两个本机 Chrome 会话实际播放了 640 像素宽的视频。真实关播后，页面显示离线状态并移除了视频元素。HLS.js 回退路径已通过类型检查，实际跨浏览器播放另行验证。
+- **效果与证据** 两路合成 RTMP 的 HLS 主清单、媒体清单和非空分片均返回 200。修复后，两个 Chrome 会话均解码 640 像素宽的视频，播放器保持播放且时间前进。真实关播后，页面显示离线并移除视频元素。
 
 ## 13 Windows 下开发服务占用构建文件
 
@@ -134,7 +134,7 @@
 | TC-04 限流与长度 | 后端回归按每秒 2 条、长度 5 的测试配置验证。真实后端按默认配置接收 6 条并发发言中的 5 条，另一条返回 `RATE_LIMITED`，接收端收到 5 条不同消息。201 字符的输入被拒绝。 |
 | 其他复核 | 真实 MySQL 并发开播返回 201 和 409。慢连接隔离由后端回归模拟阻塞发送验证。390 像素宽视口无横向溢出。 |
 
-表中是首轮 MySQL/SRS/Chrome 联调结果。最终 JAR 使用 H2 独立启动，复验 TC-02 的关播与旧会话路径，以及 TC-03、TC-04 的接口和 WebSocket 路径，另验证错误 Origin 返回 403、无效登录返回 401、同 IP 登录达到窗口上限后返回 429。本次 Docker Desktop 初始化 `dockerInference` 套接字失败，最终 JAR 的 MySQL/SRS/Chrome 全链路重跑未完成。
+2026-11-22 Docker Desktop 恢复后，使用 SHA-256 为 `EA18BE4FC1DBC3C84B6824FF8C89BC5EFF2AE7697AEE039701E78E5AF3F0DAD4` 的最终 M1 JAR、修复后的 Web、真实 MySQL、SRS 和双 Chrome 完成 TC-01～04 复验。额外用同一 JAR 启动严格限流实例，设置每秒 2 条、长度 5，确认 3 条并发消息实际广播 2 条，6 字符被拒绝，下一时间窗恢复发言。错误 Origin 返回 403，无效登录返回 401，连续请求到达同 IP 窗口上限后返回 429。
 
 本机留证在项目的 `output/playwright/m1/`，包括直播、离线、恢复、关播及窄屏截图。复现环境配置见[后端说明](backend/README.md)和[Web 说明](web/README.md)。
 
