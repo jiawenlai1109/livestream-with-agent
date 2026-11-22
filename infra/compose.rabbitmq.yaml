@@ -1,0 +1,13 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4.2-management@sha256:ccc474914a27f60b402c0945847b4b95987968525bc608a25f91b4baab299055
+    ports:
+      - "127.0.0.1:5673:5672"
+      - "127.0.0.1:15673:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: livestream
+      RABBITMQ_DEFAULT_PASS: livestream-dev-only
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+volumes:
+  rabbitmq-data:

@@ -17,7 +17,7 @@ Set-Content -Encoding utf8 .local/jdk-home.txt 'D:\java学习\Java25'
 
 需要代理时，可在被忽略的 `.local/maven/settings.xml` 中配置 Maven 代理，并在构建命令中加入 `-s .local/maven/settings.xml`；frontend-maven-plugin 使用 Maven 代理设置下载 Node。
 
-脚本执行期间设置 JAVA_HOME 和 MAVEN_USER_HOME，结束后恢复调用者的值和工作目录。Maven 发行包、依赖与插件位于 `.local/maven`，前端 Node/npm 和缓存位于 `.local/node`、`.local/npm-cache`。`integration` profile 运行 Failsafe 集成测试；当前尚无数据库或消息集成测试。启动后端：`./scripts/maven.ps1 -pl backend spring-boot:run`。前端开发可先执行 `-Pweb verify` 安装依赖，再在 `web/` 运行 `../.local/node/node.exe ../.local/node/node_modules/npm/bin/npm-cli.js run dev`。Vite 将 `/api` 和 `/ws` 代理到本地后端 8080 端口（WebSocket 已启用）。
+脚本执行期间设置 JAVA_HOME 和 MAVEN_USER_HOME，结束后恢复调用者的值和工作目录。Maven 发行包、依赖与插件位于 `.local/maven`，前端 Node/npm 和缓存位于 `.local/node`、`.local/npm-cache`。`integration` profile 运行 Failsafe；真实 RabbitMQ 故障测试的环境变量见 [RabbitMQ 本地配置](infra/rabbitmq.md)。启动后端用 `./scripts/maven.ps1 -pl backend spring-boot:run`。前端开发可先执行 `-Pweb verify` 安装依赖，再在 `web/` 运行 `../.local/node/node.exe ../.local/node/node_modules/npm/bin/npm-cli.js run dev`。Vite 将 `/api` 和 `/ws` 代理到本地后端 8080 端口。
 
 ## MySQL 与 SRS
 
