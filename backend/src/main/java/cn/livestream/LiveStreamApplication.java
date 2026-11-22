@@ -5,7 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class LiveStreamApplication {
-    public static void main(String[] args) {
-        SpringApplication.run(LiveStreamApplication.class, args);
-    }
+  public static void main(String[] args) {
+    SpringApplication.run(LiveStreamApplication.class, args);
+  }
 }
