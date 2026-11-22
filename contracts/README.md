@@ -2,6 +2,8 @@
 
 这是 P10 与 P11 的 M1 接口基线，对应需求 v1.02。`openapi.json` 定义 OpenAPI 3.1 HTTP 契约，`websocket.schema.json` 定义 JSON Schema 2020-12 帧，`websocket.md` 说明时序和状态，`fixtures.json` 提供可独立读取的合成 mock 数据。`python contracts/validate.py` 可在本机复查引用、样例形状和关键场景。交付时使用标准验证器复核了 OpenAPI、WebSocket Schema、12 个 HTTP 样例和 30 个 WebSocket 帧。真实双浏览器验收由 P10 与 P11 联调执行。
 
+M2 的钱包、优惠券和可靠消息使用 [M2 契约](m2.md)及 [M2 样例](m2-fixtures.json)，对应需求 v1.03。
+
 ## 接入及状态
 
 部署建议 Web、API 与 WebSocket 同源，生产 HTTPS/WSS；开发代理须将 `/api` 和 `/ws` 转发到后端。账号会话采用不透明 `LS_SESSION` Cookie；登录、注册成功设置 `HttpOnly; Secure; SameSite=Lax; Path=/`，退出使其失效并清除 Cookie；`GET /api/v1/auth/session` 返回 401 时也发送清除 Cookie 的 `Set-Cookie`（原 Cookie 同域、同 Path，`Max-Age=0`），以便恢复匿名访问。Cookie 是认证凭据而不是直播会话 ID；所有 HTTP 状态变更请求（包括注册和登录）须检查 Origin 与外部请求的 scheme、host、port 精确同源，缺失或不匹配时返回 403；代理须由可信配置提供外部源，不能信任任意转发头，WebSocket 握手校验 Origin，不能接受 URL 中的凭据。开发环境如 HTTP 必须明确采用本地安全例外；测试和生产使用 TLS。过期 Cookie 的 HTTP 写请求返回 401。匿名允许查询开放房间和订阅观看，但不可发言；已登录账号角色不等于拥有任意房间，主播须为房主，运营须有相应授权。服务端对每次订阅、发言和管理操作重新校验身份与对象权限。

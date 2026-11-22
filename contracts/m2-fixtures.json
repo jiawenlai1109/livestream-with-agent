@@ -1,0 +1,96 @@
+{
+  "idempotencyKey": "gift-order-example-1",
+  "giftRequest": {
+    "roomId": "room-a",
+    "sessionId": "session-a",
+    "giftId": "rose",
+    "quantity": 1,
+    "priceVersion": "v1"
+  },
+  "giftResponse": {
+    "orderId": "gift-order-a",
+    "roomId": "room-a",
+    "sessionId": "session-a",
+    "giftId": "rose",
+    "quantity": 1,
+    "priceVersion": "v1",
+    "totalCoins": 80,
+    "balanceCoins": 20,
+    "status": "COMPLETED",
+    "createdAt": "2026-11-22T06:05:00Z"
+  },
+  "rechargeRequest": { "originalAmountFen": 100 },
+  "rechargeResponse": {
+    "orderId": "recharge-order-a",
+    "originalAmountFen": 100,
+    "discountFen": 0,
+    "payableAmountFen": 100,
+    "creditedCoins": 10,
+    "currency": "CNY",
+    "couponId": null,
+    "status": "PENDING_PAYMENT",
+    "createdAt": "2026-11-22T06:00:00Z",
+    "payBy": "2026-11-22T06:15:00Z"
+  },
+  "paymentNotification": {
+    "notificationId": "notification-a",
+    "providerPaymentId": "payment-a",
+    "orderId": "recharge-order-a",
+    "amountFen": 100,
+    "currency": "CNY",
+    "result": "SUCCEEDED"
+  },
+  "giftSentEvent": {
+    "eventId": "event-gift-a",
+    "eventType": "gift.sent",
+    "version": 1,
+    "aggregateId": "gift-order-a",
+    "occurredAt": "2026-11-22T06:05:00Z",
+    "payload": {
+      "orderId": "gift-order-a",
+      "senderId": "viewer-a",
+      "hostId": "host-a",
+      "roomId": "room-a",
+      "sessionId": "session-a",
+      "giftId": "rose",
+      "quantity": 1,
+      "totalCoins": 80
+    }
+  },
+  "rechargeSucceededEvent": {
+    "eventId": "event-recharge-a",
+    "eventType": "payment.recharge.succeeded",
+    "version": 1,
+    "aggregateId": "recharge-order-a",
+    "occurredAt": "2026-11-22T06:01:00Z",
+    "payload": {
+      "orderId": "recharge-order-a",
+      "userId": "viewer-a",
+      "providerPaymentId": "payment-a",
+      "originalAmountFen": 100,
+      "discountFen": 0,
+      "payableAmountFen": 100,
+      "creditedCoins": 10,
+      "currency": "CNY"
+    }
+  },
+  "fiveFoldQuotes": [
+    { "originalAmountFen": 6000, "discountFen": 3000, "payableAmountFen": 3000, "creditedCoins": 600, "currency": "CNY", "couponId": "coupon-a" },
+    { "originalAmountFen": 9990, "discountFen": 4995, "payableAmountFen": 4995, "creditedCoins": 999, "currency": "CNY", "couponId": "coupon-a" },
+    { "originalAmountFen": 10000, "discountFen": 5000, "payableAmountFen": 5000, "creditedCoins": 1000, "currency": "CNY", "couponId": "coupon-a" },
+    { "originalAmountFen": 10010, "discountFen": 5000, "payableAmountFen": 5010, "creditedCoins": 1001, "currency": "CNY", "couponId": "coupon-a" },
+    { "originalAmountFen": 12000, "discountFen": 5000, "payableAmountFen": 7000, "creditedCoins": 1200, "currency": "CNY", "couponId": "coupon-a" }
+  ],
+  "dailyCoupons": {
+    "businessDate": "2026-11-22",
+    "openAt": "2026-11-21T16:00:00Z",
+    "expiresAt": "2026-11-22T16:00:00Z",
+    "remaining": 100,
+    "claimedCouponId": null
+  },
+  "insufficientBalance": {
+    "code": "INSUFFICIENT_BALANCE",
+    "message": "INSUFFICIENT_BALANCE",
+    "requestId": "http-m2-example"
+  }
+}
