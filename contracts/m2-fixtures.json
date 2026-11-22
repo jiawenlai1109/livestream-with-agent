@@ -88,6 +88,24 @@
     "remaining": 100,
     "claimedCouponId": null
   },
+  "claimedCoupon": {
+    "couponId": "coupon-a",
+    "type": "DAILY_50",
+    "status": "AVAILABLE",
+    "createdAt": "2026-11-22T06:00:00Z",
+    "expiresAt": "2026-11-22T16:00:00Z"
+  },
+  "welcomeCoupon": {
+    "couponId": "coupon-welcome-a",
+    "type": "WELCOME_20",
+    "status": "AVAILABLE",
+    "createdAt": "2026-11-22T06:00:00Z",
+    "expiresAt": null
+  },
+  "simulatedPaymentResponse": {
+    "orderId": "recharge-order-a",
+    "status": "PAID"
+  },
   "insufficientBalance": {
     "code": "INSUFFICIENT_BALANCE",
     "message": "INSUFFICIENT_BALANCE",

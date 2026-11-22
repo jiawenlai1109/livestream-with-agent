@@ -274,14 +274,20 @@ class OriginFilter extends OncePerRequestFilter {
 class Api {
   final State s;
   final SocketHub hub;
+  final CouponService coupons;
   final org.springframework.transaction.support.TransactionTemplate tx;
 
   @Value("${ls.cookie-secure}")
   boolean secure;
 
-  Api(State s, SocketHub hub, org.springframework.transaction.support.TransactionTemplate tx) {
+  Api(
+      State s,
+      SocketHub hub,
+      CouponService coupons,
+      org.springframework.transaction.support.TransactionTemplate tx) {
     this.s = s;
     this.hub = hub;
+    this.coupons = coupons;
     this.tx = tx;
   }
 
@@ -321,7 +327,13 @@ class Api {
     fields(b, "username", "password");
     String name = str(b, "username", 3, 32), pass = str(b, "password", 8, 128);
     try {
-      s.db.update("insert into accounts values (?,?,?,?)", s.id(), name, s.hash(pass), "VIEWER");
+      String id = s.id();
+      String hash = s.hash(pass);
+      tx.executeWithoutResult(
+          t -> {
+            s.db.update("insert into accounts values (?,?,?,?)", id, name, hash, "VIEWER");
+            coupons.welcome(id);
+          });
     } catch (DuplicateKeyException e) {
       throw new ApiError(409, "STATE_CONFLICT");
     }

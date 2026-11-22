@@ -18,26 +18,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.ObjectMapper;
 
-class NoTradeCoupons implements TradeCouponGateway {
-  public Quote reserve(String u, String c, long a, String o) {
-    throw new ApiError(409, "COUPON_UNAVAILABLE");
-  }
-
-  public void redeem(String u, String c, String o) {
-    throw new ApiError(409, "COUPON_UNAVAILABLE");
-  }
-}
-
-@org.springframework.context.annotation.Configuration
-class TradeCouponConfiguration {
-  @org.springframework.context.annotation.Bean
-  @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean(
-      TradeCouponGateway.class)
-  TradeCouponGateway tradeCouponGateway() {
-    return new NoTradeCoupons();
-  }
-}
-
 @Service
 class TradeService {
   final State s;
@@ -233,6 +213,7 @@ class TradeService {
     return tx.execute(
         t -> {
           lock(user);
+          closeExpiredLocked(user);
           String storedKey = keyHash(key);
           var old =
               db.queryForList(
@@ -245,10 +226,10 @@ class TradeService {
             return recharge(r);
           }
           String id = s.id();
-          Instant now = Instant.now();
+          Instant now = coupons.now();
           var q =
               coupon == null
-                  ? new TradeCouponGateway.Quote(0, original, original / 10)
+                  ? new TradeCouponGateway.Quote(0, original, original / 10, null)
                   : coupons.reserve(user, coupon, original, id);
           db.update(
               "insert into recharge_orders values (?,?,?,?,?,?,?,?,?,?,?)",
@@ -262,9 +243,45 @@ class TradeService {
               coupon,
               "PENDING_PAYMENT",
               ts(now),
-              ts(now.plusSeconds(900)));
+              ts(
+                  q.expiresAt() != null && q.expiresAt().isBefore(now.plusSeconds(900))
+                      ? q.expiresAt()
+                      : now.plusSeconds(900)));
           return recharge(one("select * from recharge_orders where id=?", id));
         });
+  }
+
+  void closeExpired(String user) {
+    tx.executeWithoutResult(
+        t -> {
+          lock(user);
+          closeExpiredLocked(user);
+        });
+  }
+
+  void closeExpiredLocked(String user) {
+    var orders =
+        db.queryForList(
+            "select * from recharge_orders where user_id=? and status='PENDING_PAYMENT' and"
+                + " pay_by<=? order by id for update",
+            user,
+            ts(coupons.now()));
+    for (var r : orders) {
+      db.update("update recharge_orders set status='CLOSED' where id=?", r.get("id"));
+      if (r.get("coupon_id") != null)
+        coupons.release(user, (String) r.get("coupon_id"), (String) r.get("id"));
+    }
+  }
+
+  @org.springframework.scheduling.annotation.Scheduled(
+      fixedDelayString = "${ls.recharge.expiry-scan-ms:60000}")
+  void closeExpiredOrders() {
+    var users =
+        db.queryForList(
+            "select distinct user_id from recharge_orders where status='PENDING_PAYMENT' and"
+                + " pay_by<=?",
+            ts(coupons.now()));
+    for (var r : users) closeExpired((String) r.get("user_id"));
   }
 
   record Payment(
@@ -309,6 +326,9 @@ class TradeService {
             var r = one("select * from recharge_orders where id=?", p.orderId());
             return new Outcome(200, null, p.orderId(), (String) r.get("status"));
           }
+          var owners =
+              db.queryForList("select user_id from recharge_orders where id=?", p.orderId());
+          if (!owners.isEmpty()) lock((String) owners.get(0).get("user_id"));
           var rows =
               db.queryForList("select * from recharge_orders where id=? for update", p.orderId());
           if (rows.isEmpty()) {
@@ -329,17 +349,19 @@ class TradeService {
             if (provider.isEmpty())
               db.update("insert into payment_provider_ids values (?,?)", providerKey, p.orderId());
             String status = (String) r.get("status");
-            Instant now = Instant.now();
+            Instant now = coupons.now();
             if (status.equals("PENDING_PAYMENT")
                 && !now.isBefore(((Timestamp) r.get("pay_by")).toInstant())) {
               db.update("update recharge_orders set status='CLOSED' where id=?", p.orderId());
+              if (r.get("coupon_id") != null)
+                coupons.release(
+                    (String) r.get("user_id"), (String) r.get("coupon_id"), p.orderId());
               status = "CLOSED";
             }
             if (status.equals("PENDING_PAYMENT") && p.result().equals("SUCCEEDED")) {
               String user = (String) r.get("user_id");
-              lock(user);
               if (r.get("coupon_id") != null)
-                coupons.redeem(user, (String) r.get("coupon_id"), p.orderId());
+                coupons.redeem(user, (String) r.get("coupon_id"), p.orderId(), now);
               change(
                   user,
                   ((Number) r.get("credited_coins")).longValue(),
@@ -409,6 +431,9 @@ class TradeApi {
 
   @Value("${ls.payment-secret:}")
   String secret;
+
+  @Value("${LS_SIM_PAYMENT_ENABLED:false}")
+  boolean simulateEnabled;
 
   TradeApi(TradeService t, State s) {
     this.t = t;
@@ -601,23 +626,72 @@ class TradeApi {
         p);
   }
 
+  record RechargeInput(long amount, String couponId) {}
+
+  RechargeInput rechargeInput(Map<String, Object> b) {
+    fields(b, Set.of("originalAmountFen"), Set.of("originalAmountFen", "couponId"));
+    long amount = num(b, "originalAmountFen", 10, 10000000);
+    if (amount % 10 != 0) throw new ApiError(400, "INVALID_REQUEST");
+    return new RechargeInput(amount, b.containsKey("couponId") ? str(b, "couponId", 36) : null);
+  }
+
+  @PostMapping("/recharges/quote")
+  Object quote(HttpServletRequest request, @RequestBody Map<String, Object> body) {
+    String user = s.require(request).userId();
+    var input = rechargeInput(body);
+    var q =
+        input.couponId() == null
+            ? new TradeCouponGateway.Quote(0, input.amount(), input.amount() / 10, null)
+            : t.coupons.quote(user, input.couponId(), input.amount());
+    var out = new LinkedHashMap<String, Object>();
+    out.put("originalAmountFen", input.amount());
+    out.put("discountFen", q.discountFen());
+    out.put("payableAmountFen", q.payableFen());
+    out.put("creditedCoins", q.creditedCoins());
+    out.put("currency", "CNY");
+    out.put("couponId", input.couponId());
+    return out;
+  }
+
   @PostMapping("/recharges")
   ResponseEntity<?> recharge(
       HttpServletRequest q,
       @RequestHeader(value = "Idempotency-Key", required = false) String k,
       @RequestBody Map<String, Object> b) {
     String u = s.require(q).userId();
-    fields(b, Set.of("originalAmountFen"), Set.of("originalAmountFen", "couponId"));
-    long amount = num(b, "originalAmountFen", 10, 10000000);
-    if (amount % 10 != 0) throw new ApiError(400, "INVALID_REQUEST");
-    String coupon = b.containsKey("couponId") ? str(b, "couponId", 36) : null;
-    return ResponseEntity.status(201).body(t.createRecharge(u, key(k), amount, coupon));
+    var input = rechargeInput(b);
+    return ResponseEntity.status(201)
+        .body(t.createRecharge(u, key(k), input.amount(), input.couponId()));
   }
 
   @GetMapping("/recharges/{id}")
   Object rechargeById(HttpServletRequest q, @PathVariable String id) {
-    return t.recharge(
-        t.one("select * from recharge_orders where id=? and user_id=?", id, s.require(q).userId()));
+    String user = s.require(q).userId();
+    t.closeExpired(user);
+    return t.recharge(t.one("select * from recharge_orders where id=? and user_id=?", id, user));
+  }
+
+  @PostMapping("/recharges/{id}/simulate-payment")
+  Object simulatePayment(
+      HttpServletRequest q,
+      @PathVariable String id,
+      @RequestBody(required = false) Map<String, Object> body) {
+    if (!simulateEnabled) throw new ApiError(404, "NOT_FOUND");
+    String user = s.require(q).userId();
+    if (body != null && !body.isEmpty()) throw new ApiError(400, "INVALID_REQUEST");
+    var order = t.one("select * from recharge_orders where id=? and user_id=?", id, user);
+    id = (String) order.get("id");
+    var result =
+        t.payment(
+            new TradeService.Payment(
+                "demo-notification-" + id,
+                "demo-payment-" + id,
+                id,
+                ((Number) order.get("payable_fen")).longValue(),
+                "CNY",
+                "SUCCEEDED"));
+    if (result.status() != 200) throw new ApiError(result.status(), result.code());
+    return Map.of("orderId", id, "status", result.orderStatus());
   }
 
   @PostMapping(value = "/payments/simulated/notifications", consumes = "application/json")
