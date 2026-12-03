@@ -7,7 +7,7 @@
     "dev": "vite",
     "typecheck": "vue-tsc --noEmit",
     "build": "vite build",
-    "test": "node --experimental-strip-types test/controller.test.mjs"
+    "test": "node --experimental-strip-types test/controller.test.mjs && node --experimental-strip-types test/sale.test.mjs && node --experimental-strip-types test/agent.test.mjs"
   },
   "dependencies": {
     "vue": "3.5.46"

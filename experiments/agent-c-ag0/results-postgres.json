@@ -1,0 +1,636 @@
+{
+  "runId": "c5b9d5e4ff",
+  "python": "3.12.7",
+  "platform": "win32",
+  "storage": "postgres",
+  "databaseVersion": "16.16",
+  "versions": {
+    "langgraph": "1.2.24",
+    "langgraph-checkpoint": "4.3.2",
+    "langgraph-checkpoint-postgres": "3.2.1",
+    "psycopg": "3.3.9",
+    "pika": "1.5.0",
+    "pydantic": "2.14.4",
+    "psutil": "7.2.2"
+  },
+  "results": [
+    {
+      "id": "C0-01",
+      "engine": "langgraph",
+      "status": "PASS",
+      "evidence": {
+        "single": [
+          "Router",
+          "AG-BIZ"
+        ],
+        "cross": [
+          "Router",
+          "Orchestrator",
+          "AG-MQ",
+          "AG-ORDER",
+          "Join",
+          "Proposal"
+        ],
+        "checkpoint": "1f1ed8e4-16c3-65d6-8004-34aa1570ec05",
+        "domainReads": {
+          "order": 1,
+          "mq": 1
+        }
+      },
+      "seconds": 3.966
+    },
+    {
+      "id": "C0-02",
+      "engine": "langgraph",
+      "status": "PASS",
+      "evidence": {
+        "task": "c5b9d5e4ff-langgraph-recover",
+        "orderReads": 1,
+        "mqReads": 2,
+        "proposalCalls": 2,
+        "logicalProposals": 1,
+        "abruptExitCodes": [
+          71,
+          72,
+          73
+        ],
+        "recoveredPhase": "WAIT_APPROVAL",
+        "checkpoint": "1f1ed8e4-5ec3-65d1-8004-1c161ed83bd7",
+        "executionsBeforeApproval": 0
+      },
+      "seconds": 9.271
+    },
+    {
+      "id": "C0-03a",
+      "engine": "langgraph",
+      "status": "PASS",
+      "evidence": {
+        "task": "c5b9d5e4ff-langgraph-approve",
+        "actionId": "c5b9d5e4ff-langgraph-approve-action",
+        "unauthorizedEffects": 0,
+        "approvedCalls": 1,
+        "effects": 1,
+        "verifiedEntitlements": 1,
+        "transportResponseDropped": true,
+        "executorAbruptExit": 74,
+        "receipt": "ACCEPTED",
+        "duplicateWake": "SUCCEEDED"
+      },
+      "seconds": 13.374
+    },
+    {
+      "id": "C0-03b",
+      "engine": "langgraph",
+      "status": "PASS",
+      "evidence": {
+        "outcomes": {
+          "REJECTED": "PARTIAL",
+          "EXPIRED": "PARTIAL",
+          "INVALIDATED": "PARTIAL"
+        },
+        "effects": 0
+      },
+      "seconds": 11.522
+    },
+    {
+      "id": "C0-04a",
+      "engine": "langgraph",
+      "status": "PASS",
+      "evidence": {
+        "firstEpoch": 1,
+        "newEpoch": 2,
+        "secondWorkerWhileHeld": "BUSY",
+        "oldEpochWrite": "DENIED",
+        "postCrash": "SUCCEEDED",
+        "lock": "PostgreSQL advisory lock"
+      },
+      "seconds": 3.048
+    },
+    {
+      "id": "C0-05",
+      "engine": "langgraph",
+      "status": "PASS",
+      "evidence": {
+        "invalidStructuredOutputsRejected": 6,
+        "realModelCalls": 0,
+        "providerCost": 0
+      },
+      "seconds": 0.0
+    },
+    {
+      "id": "C0-01",
+      "engine": "self",
+      "status": "PASS",
+      "evidence": {
+        "single": [
+          "Router",
+          "AG-BIZ"
+        ],
+        "cross": [
+          "Router",
+          "Orchestrator",
+          "AG-ORDER",
+          "AG-MQ",
+          "Join",
+          "Proposal"
+        ],
+        "checkpoint": null,
+        "domainReads": {
+          "order": 1,
+          "mq": 1
+        }
+      },
+      "seconds": 1.619
+    },
+    {
+      "id": "C0-02",
+      "engine": "self",
+      "status": "PASS",
+      "evidence": {
+        "task": "c5b9d5e4ff-self-recover",
+        "orderReads": 1,
+        "mqReads": 2,
+        "proposalCalls": 2,
+        "logicalProposals": 1,
+        "abruptExitCodes": [
+          71,
+          72,
+          73
+        ],
+        "recoveredPhase": "WAIT_APPROVAL",
+        "checkpoint": null,
+        "executionsBeforeApproval": 0
+      },
+      "seconds": 3.793
+    },
+    {
+      "id": "C0-03a",
+      "engine": "self",
+      "status": "PASS",
+      "evidence": {
+        "task": "c5b9d5e4ff-self-approve",
+        "actionId": "c5b9d5e4ff-self-approve-action",
+        "unauthorizedEffects": 0,
+        "approvedCalls": 1,
+        "effects": 1,
+        "verifiedEntitlements": 1,
+        "transportResponseDropped": true,
+        "executorAbruptExit": 74,
+        "receipt": "ACCEPTED",
+        "duplicateWake": "SUCCEEDED"
+      },
+      "seconds": 6.354
+    },
+    {
+      "id": "C0-03b",
+      "engine": "self",
+      "status": "PASS",
+      "evidence": {
+        "outcomes": {
+          "REJECTED": "PARTIAL",
+          "EXPIRED": "PARTIAL",
+          "INVALIDATED": "PARTIAL"
+        },
+        "effects": 0
+      },
+      "seconds": 5.259
+    },
+    {
+      "id": "C0-04a",
+      "engine": "self",
+      "status": "PASS",
+      "evidence": {
+        "firstEpoch": 1,
+        "newEpoch": 2,
+        "secondWorkerWhileHeld": "BUSY",
+        "oldEpochWrite": "DENIED",
+        "postCrash": "SUCCEEDED",
+        "lock": "PostgreSQL advisory lock"
+      },
+      "seconds": 1.943
+    },
+    {
+      "id": "C0-05",
+      "engine": "self",
+      "status": "PASS",
+      "evidence": {
+        "invalidStructuredOutputsRejected": 6,
+        "realModelCalls": 0,
+        "providerCost": 0
+      },
+      "seconds": 0.0
+    },
+    {
+      "id": "C0-04b",
+      "engine": "shared",
+      "status": "PASS",
+      "evidence": {
+        "brokerRedelivered": true,
+        "inboxLogicalJobs": 1,
+        "conflict": "DENIED",
+        "ackAfterCommit": true
+      },
+      "seconds": 0.052
+    }
+  ],
+  "workerObservations": [
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-single",
+      "op": "start",
+      "pid": 2476,
+      "elapsedMs": 1002.18,
+      "cpuSeconds": 1.5156,
+      "rssMiB": 83.74,
+      "peakWorkingSetMiB": 83.76
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-cross",
+      "op": "start",
+      "pid": 7748,
+      "elapsedMs": 1370.49,
+      "cpuSeconds": 1.5938,
+      "rssMiB": 83.92,
+      "peakWorkingSetMiB": 83.97
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-recover",
+      "op": "continue",
+      "pid": 21492,
+      "elapsedMs": 1003.3,
+      "cpuSeconds": 1.5781,
+      "rssMiB": 83.4,
+      "peakWorkingSetMiB": 83.4
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-approve",
+      "op": "start",
+      "pid": 21564,
+      "elapsedMs": 1388.99,
+      "cpuSeconds": 1.6094,
+      "rssMiB": 83.7,
+      "peakWorkingSetMiB": 83.76
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-approve",
+      "op": "wake",
+      "pid": 22228,
+      "elapsedMs": 1061.2,
+      "cpuSeconds": 1.6094,
+      "rssMiB": 83.78,
+      "peakWorkingSetMiB": 83.84
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-approve",
+      "op": "wake",
+      "pid": 10080,
+      "elapsedMs": 1008.93,
+      "cpuSeconds": 1.5156,
+      "rssMiB": 84.07,
+      "peakWorkingSetMiB": 84.12
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-approve",
+      "op": "wake",
+      "pid": 4200,
+      "elapsedMs": 976.81,
+      "cpuSeconds": 1.4062,
+      "rssMiB": 83.54,
+      "peakWorkingSetMiB": 83.59
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-approve",
+      "op": "executor",
+      "pid": 26728,
+      "elapsedMs": 31.26,
+      "cpuSeconds": 0.6094,
+      "rssMiB": 49.59,
+      "peakWorkingSetMiB": 49.59
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-approve",
+      "op": "executor",
+      "pid": 2300,
+      "elapsedMs": 27.29,
+      "cpuSeconds": 0.5781,
+      "rssMiB": 49.54,
+      "peakWorkingSetMiB": 49.54
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-approve",
+      "op": "wake",
+      "pid": 4928,
+      "elapsedMs": 1025.15,
+      "cpuSeconds": 1.5781,
+      "rssMiB": 83.3,
+      "peakWorkingSetMiB": 83.37
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-approve",
+      "op": "wake",
+      "pid": 2400,
+      "elapsedMs": 938.59,
+      "cpuSeconds": 1.4844,
+      "rssMiB": 83.4,
+      "peakWorkingSetMiB": 83.4
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-rejected",
+      "op": "start",
+      "pid": 24612,
+      "elapsedMs": 1271.26,
+      "cpuSeconds": 1.5312,
+      "rssMiB": 83.78,
+      "peakWorkingSetMiB": 83.83
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-rejected",
+      "op": "wake",
+      "pid": 3912,
+      "elapsedMs": 1002.85,
+      "cpuSeconds": 1.5156,
+      "rssMiB": 83.95,
+      "peakWorkingSetMiB": 84.01
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-expired",
+      "op": "start",
+      "pid": 5100,
+      "elapsedMs": 1254.66,
+      "cpuSeconds": 1.4688,
+      "rssMiB": 83.72,
+      "peakWorkingSetMiB": 83.77
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-expired",
+      "op": "wake",
+      "pid": 7200,
+      "elapsedMs": 1087.23,
+      "cpuSeconds": 1.5781,
+      "rssMiB": 83.76,
+      "peakWorkingSetMiB": 83.82
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-invalidated",
+      "op": "start",
+      "pid": 1732,
+      "elapsedMs": 1274.01,
+      "cpuSeconds": 1.4844,
+      "rssMiB": 83.55,
+      "peakWorkingSetMiB": 83.61
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-invalidated",
+      "op": "wake",
+      "pid": 23220,
+      "elapsedMs": 1008.17,
+      "cpuSeconds": 1.4531,
+      "rssMiB": 83.81,
+      "peakWorkingSetMiB": 83.87
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-lease",
+      "op": "start",
+      "pid": 24156,
+      "elapsedMs": 1.99,
+      "cpuSeconds": 0.5469,
+      "rssMiB": 49.31,
+      "peakWorkingSetMiB": 49.31
+    },
+    {
+      "engine": "langgraph",
+      "task": "c5b9d5e4ff-langgraph-lease",
+      "op": "start",
+      "pid": 7748,
+      "elapsedMs": 1007.1,
+      "cpuSeconds": 1.5469,
+      "rssMiB": 83.63,
+      "peakWorkingSetMiB": 83.66
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-single",
+      "op": "start",
+      "pid": 26796,
+      "elapsedMs": 54.18,
+      "cpuSeconds": 0.5938,
+      "rssMiB": 50.08,
+      "peakWorkingSetMiB": 50.08
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-cross",
+      "op": "start",
+      "pid": 25712,
+      "elapsedMs": 303.66,
+      "cpuSeconds": 0.5781,
+      "rssMiB": 49.8,
+      "peakWorkingSetMiB": 49.84
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-recover",
+      "op": "continue",
+      "pid": 25272,
+      "elapsedMs": 6.28,
+      "cpuSeconds": 0.5625,
+      "rssMiB": 49.64,
+      "peakWorkingSetMiB": 49.64
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-approve",
+      "op": "start",
+      "pid": 5056,
+      "elapsedMs": 289.17,
+      "cpuSeconds": 0.5625,
+      "rssMiB": 49.96,
+      "peakWorkingSetMiB": 50.0
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-approve",
+      "op": "wake",
+      "pid": 27508,
+      "elapsedMs": 53.48,
+      "cpuSeconds": 0.5781,
+      "rssMiB": 49.86,
+      "peakWorkingSetMiB": 49.86
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-approve",
+      "op": "wake",
+      "pid": 24612,
+      "elapsedMs": 33.28,
+      "cpuSeconds": 0.5469,
+      "rssMiB": 49.93,
+      "peakWorkingSetMiB": 49.93
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-approve",
+      "op": "wake",
+      "pid": 26584,
+      "elapsedMs": 12.21,
+      "cpuSeconds": 0.5938,
+      "rssMiB": 49.73,
+      "peakWorkingSetMiB": 49.73
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-approve",
+      "op": "executor",
+      "pid": 1676,
+      "elapsedMs": 46.17,
+      "cpuSeconds": 0.5625,
+      "rssMiB": 49.67,
+      "peakWorkingSetMiB": 49.67
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-approve",
+      "op": "executor",
+      "pid": 27300,
+      "elapsedMs": 32.73,
+      "cpuSeconds": 0.5625,
+      "rssMiB": 49.88,
+      "peakWorkingSetMiB": 49.88
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-approve",
+      "op": "wake",
+      "pid": 22532,
+      "elapsedMs": 73.62,
+      "cpuSeconds": 0.5781,
+      "rssMiB": 49.93,
+      "peakWorkingSetMiB": 49.93
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-approve",
+      "op": "wake",
+      "pid": 27588,
+      "elapsedMs": 20.61,
+      "cpuSeconds": 0.5156,
+      "rssMiB": 49.52,
+      "peakWorkingSetMiB": 49.52
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-rejected",
+      "op": "start",
+      "pid": 23544,
+      "elapsedMs": 280.31,
+      "cpuSeconds": 0.6875,
+      "rssMiB": 50.16,
+      "peakWorkingSetMiB": 50.2
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-rejected",
+      "op": "wake",
+      "pid": 8404,
+      "elapsedMs": 29.33,
+      "cpuSeconds": 0.6875,
+      "rssMiB": 49.95,
+      "peakWorkingSetMiB": 49.95
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-expired",
+      "op": "start",
+      "pid": 21912,
+      "elapsedMs": 312.68,
+      "cpuSeconds": 0.5938,
+      "rssMiB": 49.88,
+      "peakWorkingSetMiB": 49.92
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-expired",
+      "op": "wake",
+      "pid": 26164,
+      "elapsedMs": 36.68,
+      "cpuSeconds": 0.5781,
+      "rssMiB": 49.85,
+      "peakWorkingSetMiB": 49.85
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-invalidated",
+      "op": "start",
+      "pid": 14460,
+      "elapsedMs": 322.73,
+      "cpuSeconds": 0.5469,
+      "rssMiB": 50.01,
+      "peakWorkingSetMiB": 50.05
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-invalidated",
+      "op": "wake",
+      "pid": 8708,
+      "elapsedMs": 43.24,
+      "cpuSeconds": 0.5781,
+      "rssMiB": 49.68,
+      "peakWorkingSetMiB": 49.68
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-lease",
+      "op": "start",
+      "pid": 21576,
+      "elapsedMs": 2.45,
+      "cpuSeconds": 0.5781,
+      "rssMiB": 49.42,
+      "peakWorkingSetMiB": 49.42
+    },
+    {
+      "engine": "self",
+      "task": "c5b9d5e4ff-self-lease",
+      "op": "start",
+      "pid": 2552,
+      "elapsedMs": 20.66,
+      "cpuSeconds": 0.5938,
+      "rssMiB": 50.09,
+      "peakWorkingSetMiB": 50.09
+    }
+  ],
+  "summary": {
+    "langgraph": {
+      "successfulWorkerSamples": 17,
+      "medianMs": 1008.93,
+      "maxRSSMiB": 84.07,
+      "maxPeakWorkingSetMiB": 84.12
+    },
+    "self": {
+      "successfulWorkerSamples": 17,
+      "medianMs": 43.24,
+      "maxRSSMiB": 50.16,
+      "maxPeakWorkingSetMiB": 50.2
+    }
+  },
+  "realModelCalls": 0,
+  "realBusinessCalls": 0,
+  "pass": 13,
+  "fail": 0
+}

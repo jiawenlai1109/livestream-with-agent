@@ -34,7 +34,7 @@ type Ledger = {
   balanceCoins: number
   createdAt: string
 }
-type Income = { orderId: string; amountCoins: number; createdAt: string }
+type Income = { orderId: string; amountCoins: number; netCoins?: number; reversalCoins?: number; createdAt: string }
 const balance = ref<number | null>(null),
   coupons = ref<Coupon[]>([]),
   catalog = ref<Gift[]>([])
@@ -100,7 +100,7 @@ const time = (value: string) =>
     dateStyle: 'medium',
     timeStyle: 'medium',
   }).format(new Date(value)) + '（北京时间）'
-const ledgerTypes: Record<string, string> = { RECHARGE: '充值', GIFT: '打赏' }
+const ledgerTypes: Record<string, string> = { RECHARGE: '充值', GIFT: '打赏', GIFT_REFUND: '打赏退款' }
 const selectedGiftItem = computed(() =>
   catalog.value.find((g) => g.giftId === selectedGift.value),
 )
@@ -614,7 +614,8 @@ onBeforeUnmount(() => {
         <p v-if="!income.length" class="hint">暂无收益</p>
         <ul class="wallet-list">
           <li v-for="item in income" :key="item.orderId">
-            {{ item.amountCoins }} 币 · {{ time(item.createdAt) }}<br />
+            {{ item.netCoins ?? item.amountCoins }} 币 · {{ time(item.createdAt) }}<br />
+            <span v-if="item.reversalCoins">退款冲销 {{ -item.reversalCoins }} 币<br /></span>
             <small>{{ item.orderId }}</small>
           </li>
         </ul>

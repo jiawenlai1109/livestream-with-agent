@@ -1,0 +1,11 @@
+Docker engine: 29.9.3
+postgres:16-alpine ["postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"] sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+mysql:8.4 ["mysql@sha256:72c368d898861f3b3a07af0e6d690400f44f048799ed46822783d9224cc2c86d","mirror.gcr.io/library/mysql@sha256:72c368d898861f3b3a07af0e6d690400f44f048799ed46822783d9224cc2c86d"] sha256:72c368d898861f3b3a07af0e6d690400f44f048799ed46822783d9224cc2c86d
+rabbitmq:4.2-management ["rabbitmq@sha256:ccc474914a27f60b402c0945847b4b95987968525bc608a25f91b4baab299055"] sha256:ccc474914a27f60b402c0945847b4b95987968525bc608a25f91b4baab299055
+4.2.9
+livestream-agent-cag0-20261201-mq
+livestream-agent-cag0-20261201-mysql
+livestream-agent-cag0-20261201-pg
+Running containers after cleanup: 
+✓ Stopping Docker Desktop
+Docker Desktop restored to stopped state

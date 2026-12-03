@@ -1,0 +1,454 @@
+{
+  "date": "2026-12-02",
+  "baselineHead": "80dc0e353b4250ce79ae5e1ff7cee250e5d132c5",
+  "baselineFilesChecked": 146,
+  "baselineFilesChanged": [
+    "web/README.md",
+    "web/package.json",
+    "web/src/App.vue"
+  ],
+  "contract": {
+    "version": "1.1.0",
+    "restOperations": 19,
+    "httpExamples": 16,
+    "validEvents": 8,
+    "invalidEvents": 5,
+    "toolFilters": 11,
+    "reportExamples": 2,
+    "result": "PASS"
+  },
+  "tests": {
+    "pythonCombined": {
+      "total": 33,
+      "passed": 33,
+      "skipped": 0
+    },
+    "javaDefault": {
+      "total": 61,
+      "passed": 50,
+      "skipped": 11,
+      "failed": 0
+    },
+    "newRealJava": {
+      "p22_mysql": 1,
+      "p23_mysql": 1,
+      "p23_rabbit": 1
+    },
+    "web": {
+      "passed": 15,
+      "typecheck": "PASS",
+      "build": "PASS"
+    }
+  },
+  "e2e": [
+    {
+      "run": "e2e-644ee697",
+      "sha256": "6f9b19527c536317e3ec15303ce9d00282963988c66c860ec1b25b49242684e4",
+      "status": "PASS",
+      "cases": [
+        {
+          "requestedDomain": "BIZ",
+          "chosenDomain": "BIZ",
+          "taskId": "840fe468-2348-4bab-8359-59ec176cc3f5",
+          "status": "SUCCEEDED",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ]
+        },
+        {
+          "requestedDomain": "ORDER",
+          "chosenDomain": "ORDER",
+          "taskId": "c2879934-3c59-4bea-9eb2-b0f1fcf1e971",
+          "status": "SUCCEEDED",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ]
+        },
+        {
+          "requestedDomain": "AUTO",
+          "chosenDomain": "BIZ",
+          "taskId": "07a9c4b5-6a79-4249-a513-f0b6b87f26ab",
+          "status": "SUCCEEDED",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ]
+        },
+        {
+          "requestedDomain": "AUTO",
+          "chosenDomain": null,
+          "taskId": "b09d7719-d895-4114-b9e7-5a001d3dd173",
+          "status": "WAITING_INPUT",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "WAITING_INPUT"
+          ]
+        },
+        {
+          "requestedDomain": "INPUT",
+          "chosenDomain": "ORDER",
+          "taskId": "b09d7719-d895-4114-b9e7-5a001d3dd173",
+          "status": "SUCCEEDED",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "WAITING_INPUT",
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ]
+        },
+        {
+          "requestedDomain": "SYS",
+          "chosenDomain": "SYS",
+          "taskId": "2013fa23-fdb7-4adb-a395-d221ae768fa2",
+          "status": "PARTIAL",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "PARTIAL"
+          ]
+        },
+        {
+          "requestedDomain": "MQ",
+          "chosenDomain": "MQ",
+          "taskId": "371754e3-b2c2-41e6-afda-a6ceeb074527",
+          "status": "PARTIAL",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "PARTIAL"
+          ],
+          "queueTelemetry": {
+            "available": false
+          },
+          "draftCount": 1
+        },
+        {
+          "requestedDomain": "AUTO",
+          "chosenDomain": "MULTI",
+          "taskId": "d37e9fe0-3b41-4059-a079-5f999601662f",
+          "status": "PARTIAL",
+          "branchStarts": [
+            "MQ",
+            "ORDER"
+          ],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_STARTED",
+            "DOMAIN_STARTED",
+            "DOMAIN_COMPLETED",
+            "DOMAIN_COMPLETED",
+            "DOMAIN_COMPLETED",
+            "PARTIAL"
+          ],
+          "queueTelemetry": {
+            "available": false
+          },
+          "draftCount": 1
+        },
+        {
+          "requestedDomain": "AUTO",
+          "chosenDomain": "MULTI",
+          "taskId": "96100f7e-1ed3-4f65-8b42-d268582e28f4",
+          "status": "PARTIAL",
+          "branchStarts": [
+            "MQ",
+            "SYS",
+            "BIZ"
+          ],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_STARTED",
+            "DOMAIN_STARTED",
+            "DOMAIN_STARTED",
+            "DOMAIN_COMPLETED",
+            "DOMAIN_COMPLETED",
+            "DOMAIN_COMPLETED",
+            "DOMAIN_COMPLETED",
+            "PARTIAL"
+          ],
+          "queueTelemetry": {
+            "available": false
+          },
+          "draftCount": 1
+        },
+        {
+          "requestedDomain": "CONTROL",
+          "chosenDomain": null,
+          "taskId": "368a169f-698d-4c03-bec4-97fe10b2aea0",
+          "status": "CANCELLED",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "WAKE_RECEIVED",
+            "STARTED",
+            "CANCELLED"
+          ]
+        }
+      ]
+    },
+    {
+      "run": "e2e-afeb3f28",
+      "sha256": "30937d0a0ec3e32e0e6c64cebd8066d774b5674eae4bed851fcc54096ed77713",
+      "status": "PASS",
+      "cases": [
+        {
+          "requestedDomain": "BIZ",
+          "chosenDomain": "BIZ",
+          "taskId": "595e2a0e-05cc-4234-83bc-7faa3172c94a",
+          "status": "SUCCEEDED",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ]
+        },
+        {
+          "requestedDomain": "ORDER",
+          "chosenDomain": "ORDER",
+          "taskId": "d568a820-dc4c-41b1-8ad3-222e591c0ecf",
+          "status": "SUCCEEDED",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ]
+        },
+        {
+          "requestedDomain": "AUTO",
+          "chosenDomain": "BIZ",
+          "taskId": "e9a1c376-a6ad-4412-9644-5bf6d35bae96",
+          "status": "SUCCEEDED",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ]
+        },
+        {
+          "requestedDomain": "AUTO",
+          "chosenDomain": null,
+          "taskId": "09492eab-bd17-4023-be75-e9ce45676d19",
+          "status": "WAITING_INPUT",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "WAITING_INPUT"
+          ]
+        },
+        {
+          "requestedDomain": "INPUT",
+          "chosenDomain": "ORDER",
+          "taskId": "09492eab-bd17-4023-be75-e9ce45676d19",
+          "status": "SUCCEEDED",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "WAITING_INPUT",
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ]
+        },
+        {
+          "requestedDomain": "SYS",
+          "chosenDomain": "SYS",
+          "taskId": "59eabd53-47cf-426e-9898-3fc547a6d2a6",
+          "status": "PARTIAL",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "PARTIAL"
+          ]
+        },
+        {
+          "requestedDomain": "MQ",
+          "chosenDomain": "MQ",
+          "taskId": "eefd3ff1-42b5-4f5c-93a0-1d353054d4a5",
+          "status": "SUCCEEDED",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ],
+          "queueTelemetry": {
+            "queues": [
+              {
+                "queue": "livestream.m2",
+                "available": true,
+                "consumers": 0,
+                "ready_messages": 0
+              },
+              {
+                "queue": "livestream.m2.failed",
+                "available": true,
+                "consumers": 0,
+                "ready_messages": 0
+              }
+            ],
+            "available": true
+          },
+          "draftCount": 1
+        },
+        {
+          "requestedDomain": "AUTO",
+          "chosenDomain": "MULTI",
+          "taskId": "9d6791e4-8880-437e-b142-e16eef9c031e",
+          "status": "SUCCEEDED",
+          "branchStarts": [
+            "MQ",
+            "ORDER"
+          ],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_STARTED",
+            "DOMAIN_STARTED",
+            "DOMAIN_COMPLETED",
+            "DOMAIN_COMPLETED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ],
+          "queueTelemetry": {
+            "queues": [
+              {
+                "queue": "livestream.m2",
+                "available": true,
+                "consumers": 0,
+                "ready_messages": 0
+              },
+              {
+                "queue": "livestream.m2.failed",
+                "available": true,
+                "consumers": 0,
+                "ready_messages": 0
+              }
+            ],
+            "available": true
+          },
+          "draftCount": 1
+        },
+        {
+          "requestedDomain": "AUTO",
+          "chosenDomain": "MULTI",
+          "taskId": "925b2e9d-cb35-4aef-9c7a-30a985aadc1d",
+          "status": "PARTIAL",
+          "branchStarts": [
+            "BIZ",
+            "SYS",
+            "MQ"
+          ],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_STARTED",
+            "DOMAIN_STARTED",
+            "DOMAIN_STARTED",
+            "DOMAIN_COMPLETED",
+            "DOMAIN_COMPLETED",
+            "DOMAIN_COMPLETED",
+            "DOMAIN_COMPLETED",
+            "PARTIAL"
+          ],
+          "queueTelemetry": {
+            "queues": [
+              {
+                "queue": "livestream.m2",
+                "available": true,
+                "consumers": 0,
+                "ready_messages": 0
+              },
+              {
+                "queue": "livestream.m2.failed",
+                "available": true,
+                "consumers": 0,
+                "ready_messages": 0
+              }
+            ],
+            "available": true
+          },
+          "draftCount": 1
+        },
+        {
+          "requestedDomain": "CONTROL",
+          "chosenDomain": null,
+          "taskId": "76db2bbc-e166-4528-9c57-9ff5d4d33720",
+          "status": "CANCELLED",
+          "branchStarts": [],
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "WAKE_RECEIVED",
+            "STARTED",
+            "CANCELLED"
+          ]
+        }
+      ]
+    }
+  ],
+  "businessFixtureAssertions": [
+    "order status remains PAID",
+    "outbox status remains DEAD attempts 8",
+    "entitlements count remains zero",
+    "P40 reserved execution returned 404"
+  ],
+  "notes": [
+    "E2E run 1 queue telemetry unavailable (earlier code/default off), final run opted in fixed test queues",
+    "synthetic data and real local services only",
+    "no browser automation or OS hard-kill"
+  ]
+}

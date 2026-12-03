@@ -23,6 +23,7 @@ export interface Chat {
   sentAt: string
   roomId: string
   sessionId: string
+  reportProof?: string
 }
 export interface GiftFrame {
   type: 'gift.display'
@@ -105,6 +106,7 @@ export const feedback: Record<string, string> = {
   INVALID_REQUEST: '请求内容无效',
   NOT_FOUND: '房间不存在',
   NETWORK_ERROR: '网络连接失败，请稍后重试',
+  ACCOUNT_DISABLED: '该账号已停用，请联系管理员',
 }
 type Frame = Record<string, any>
 export class RoomController {
@@ -235,9 +237,11 @@ export class RoomController {
     if (!this.online || this.socket || !this.desired) return
     this.status = this.attempt ? '正在重新连接' : '正在连接'
     this.update()
-    const socket = new WebSocket(
-      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws/v1`,
-    )
+    const url = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws/v1`
+    const canReadBatches = typeof DecompressionStream === 'function'
+    const socket = new WebSocket(url, canReadBatches ? ['ls.chat-batch.v1'] : [])
+    socket.binaryType = 'arraybuffer'
+    let batches = Promise.resolve()
     this.socket = socket
     socket.onopen = () => {
       if (socket !== this.socket) return
@@ -255,9 +259,19 @@ export class RoomController {
     }
     socket.onmessage = (e) => {
       if (socket !== this.socket) return
-      try {
-        this.receive(JSON.parse(e.data))
-      } catch {}
+      if (typeof e.data === 'string') {
+        this.receiveWireFrame(e.data)
+        return
+      }
+      if (!canReadBatches || !(e.data instanceof ArrayBuffer)) return
+      const subscription = this.subscribed
+      const data = e.data
+      batches = batches.then(async () => {
+        if (socket !== this.socket || subscription !== this.subscribed) return
+        const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
+        const text = await new Response(stream).text()
+        if (socket === this.socket && subscription === this.subscribed) this.receiveWireFrame(text)
+      }).catch(() => {})
     }
     socket.onclose = () => {
       if (socket !== this.socket) return
@@ -267,6 +281,19 @@ export class RoomController {
       this.reconnect()
     }
     socket.onerror = () => socket.close()
+  }
+
+  private receiveWireFrame(raw: string) {
+    try {
+      const frame = JSON.parse(raw)
+      if (frame?.type !== 'chat.batch') {
+        this.receive(frame)
+        return
+      }
+      if (!Array.isArray(frame.items) || frame.items.length > 64) return
+      for (const item of frame.items)
+        if (item?.type === 'chat.message') this.receive(item)
+    } catch {}
   }
   private reconnect() {
     if (!this.online || !this.desired || this.timer || this.attempt >= 8) {

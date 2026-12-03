@@ -19,6 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 @ConditionalOnProperty(name = "ls.messaging.enabled", havingValue = "true")
 public class OutboxConsumer {
+  public static final int MAX_FAILURES = 5;
   private static final Logger log = LoggerFactory.getLogger(OutboxConsumer.class);
   private final JdbcTemplate jdbc;
   private final TransactionTemplate transaction;
@@ -92,25 +93,37 @@ public class OutboxConsumer {
       jdbc.update("DELETE FROM outbox_consumer_failures WHERE event_id=?", event.eventId());
     } catch (Exception e) {
       log.warn("Consumer failed for {}: {}", event.eventId(), e.toString());
-      int attempts;
+      Failure result;
       try {
-        attempts = recordFailure(event, e);
+        result = recordFailure(event, e);
       } catch (Exception failure) {
         log.error("Could not persist consumer failure; requeueing", failure);
         channel.basicNack(tag, false, true);
         return;
       }
-      channel.basicReject(tag, attempts < 5);
+      if (result.attempts() >= MAX_FAILURES) {
+        log.error("Consumer retry exhausted for event {} type {}", event.eventId(), event.eventType());
+        channel.basicReject(tag, false);
+      } else if (result.scheduled()) {
+        channel.basicAck(tag, false);
+      } else {
+        channel.basicReject(tag, true);
+      }
       return;
     }
     // ACK is transport-only: if it fails, let the container recover and broker redeliver.
     channel.basicAck(tag, false);
   }
 
-  private int recordFailure(OutboxEvent event, Exception failure) {
-    Integer attempts =
+  private record Failure(int attempts, boolean scheduled) {}
+
+  private Failure recordFailure(OutboxEvent event, Exception failure) {
+    Failure result =
         transaction.execute(
             status -> {
+              boolean stored = !jdbc.queryForList(
+                  "SELECT event_id FROM outbox_events WHERE event_id=? AND event_type=? FOR UPDATE",
+                  event.eventId(), event.eventType()).isEmpty();
               String error = failure.toString();
               if (error.length() > 1000) error = error.substring(0, 1000);
               Timestamp now = Timestamp.from(Instant.now());
@@ -140,12 +153,19 @@ public class OutboxConsumer {
                       event.eventId());
                 }
               }
-              return jdbc.queryForObject(
+              int attempts = jdbc.queryForObject(
                   "SELECT attempts FROM outbox_consumer_failures WHERE event_id=? FOR UPDATE",
                   Integer.class,
                   event.eventId());
+              boolean scheduled = stored && attempts < MAX_FAILURES;
+              if (scheduled) {
+                jdbc.update("UPDATE outbox_events SET status='PENDING',attempts=0,next_attempt_at=?,"
+                        + " lease_token=NULL,lease_until=NULL WHERE event_id=?",
+                    Timestamp.from(now.toInstant().plusSeconds(1L << (attempts - 1))), event.eventId());
+              }
+              return new Failure(attempts, scheduled);
             });
-    if (attempts == null) throw new IllegalStateException("Failure transaction returned no result");
-    return attempts;
+    if (result == null) throw new IllegalStateException("Failure transaction returned no result");
+    return result;
   }
 }

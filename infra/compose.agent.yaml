@@ -1,0 +1,70 @@
+name: livestream-agent
+services:
+  agent-postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: agent_runtime
+      POSTGRES_USER: ${AGENT_POSTGRES_USER:?set AGENT_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${AGENT_POSTGRES_PASSWORD:?set AGENT_POSTGRES_PASSWORD}
+    volumes:
+      - agent-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  agent-rabbit:
+    image: rabbitmq:4
+    environment:
+      RABBITMQ_DEFAULT_USER: ${AGENT_RABBIT_USER:?set AGENT_RABBIT_USER}
+      RABBITMQ_DEFAULT_PASS: ${AGENT_RABBIT_PASSWORD:?set AGENT_RABBIT_PASSWORD}
+    volumes:
+      - agent-rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+  runtime:
+    build: ../agent-service
+    environment: &runtime-env
+      AGENT_PG_DSN: ${AGENT_PG_DSN:?set AGENT_PG_DSN to the independent agent database}
+      AGENT_JAVA_BASE: ${AGENT_JAVA_BASE:?set AGENT_JAVA_BASE}
+      AGENT_RUNTIME_JAVA_TOKEN: ${AGENT_RUNTIME_JAVA_TOKEN:?set runtime Java client token}
+      AGENT_RUNTIME_API_TOKEN: ${AGENT_RUNTIME_API_TOKEN:?set separate runtime API token}
+      AGENT_AMQP_URL: ${AGENT_AMQP_URL:?set AGENT_AMQP_URL}
+    ports:
+      - "127.0.0.1:${AGENT_API_PORT:-18080}:8080"
+    depends_on:
+      agent-postgres: {condition: service_healthy}
+  worker:
+    build: ../agent-service
+    command: ["python", "-m", "agent_runtime.worker"]
+    environment:
+      <<: *runtime-env
+      AGENT_MODEL_ENABLED: "${AGENT_MODEL_ENABLED:-0}"
+      AGENT_MODEL_EGRESS_APPROVED: "${AGENT_MODEL_EGRESS_APPROVED:-0}"
+      AGENT_MODEL_BASE_URL: "${AGENT_MODEL_BASE_URL:-}"
+      AGENT_MODEL_NAME: "${AGENT_MODEL_NAME:-}"
+      AGENT_MODEL_API_KEY: "${AGENT_MODEL_API_KEY:-}"
+      AGENT_MODEL_API_KEY_FILE: "${AGENT_MODEL_API_KEY_FILE:-}"
+      AGENT_MODEL_TIMEOUT_SECONDS: "${AGENT_MODEL_TIMEOUT_SECONDS:-8}"
+      AGENT_MODEL_MAX_TOKENS: "${AGENT_MODEL_MAX_TOKENS:-512}"
+      AGENT_MODEL_TOKEN_FIELD: "${AGENT_MODEL_TOKEN_FIELD:-max_tokens}"
+      AGENT_MODEL_JSON_MODE: "${AGENT_MODEL_JSON_MODE:-0}"
+      AGENT_MODEL_API_FORMAT: "${AGENT_MODEL_API_FORMAT:-chat}"
+    depends_on:
+      agent-postgres: {condition: service_healthy}
+  consumer:
+    build: ../agent-service
+    command: ["python", "-m", "agent_runtime.consumer"]
+    environment:
+      <<: *runtime-env
+      AGENT_DECLARE_TOPOLOGY: "1"
+    restart: on-failure
+    depends_on:
+      agent-postgres: {condition: service_healthy}
+      agent-rabbit: {condition: service_healthy}
+volumes:
+  agent-postgres-data:
+  agent-rabbit-data:

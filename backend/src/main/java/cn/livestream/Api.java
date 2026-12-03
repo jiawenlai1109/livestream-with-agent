@@ -5,7 +5,6 @@ import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.time.*;
 import java.util.*;
-import java.util.concurrent.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.*;
@@ -20,7 +19,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class State {
   final JdbcTemplate db;
   final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
-  final Map<String, Login> logins = new ConcurrentHashMap<>();
 
   @Value("${ls.playback-base}")
   String playbackBase;
@@ -38,8 +36,6 @@ class State {
       return Map.of("userId", userId, "username", username, "roles", roles());
     }
   }
-
-  record Login(User user, Instant expires) {}
 
   record Room(
       String roomId,
@@ -89,15 +85,44 @@ class State {
         .orElse(null);
   }
 
+  record Session(User user, Instant expires) {}
+
+  User lockAccount(String id) {
+    return db.query("select id,username,role_name from accounts where id=? for update",
+        (rs, n) -> new User(rs.getString(1), rs.getString(2), rs.getString(3)), id)
+        .stream().findFirst().orElseThrow(() -> new ApiError(404, "NOT_FOUND"));
+  }
+
+  boolean blocked(String id) {
+    return !db.queryForList("select user_id from account_blocks where user_id=?", String.class, id).isEmpty();
+  }
+
+  Session session(String token) {
+    if (token == null || token.isBlank() || token.length() > 128) return null;
+    return db.query("select a.id,a.username,a.role_name,s.expires_at from account_sessions s join accounts a"
+            + " on a.id=s.user_id where s.token_hash=? and s.expires_at>?"
+            + " and not exists(select 1 from account_blocks b where b.user_id=a.id)",
+        (rs, n) -> new Session(new User(rs.getString(1), rs.getString(2), rs.getString(3)), rs.getTimestamp(4).toInstant()),
+        TradeService.keyHash(token), java.sql.Timestamp.from(Instant.now())).stream().findFirst().orElse(null);
+  }
+
   User token(String token) {
-    if (token == null) return null;
-    var l = logins.get(token);
-    if (l == null) return null;
-    if (l.expires().isBefore(Instant.now())) {
-      logins.remove(token);
-      return null;
-    }
-    return l.user();
+    Session current = session(token);
+    return current == null ? null : current.user();
+  }
+
+  void remember(String token, User user, Instant expires) {
+    db.update("insert into account_sessions(token_hash,user_id,expires_at) values (?,?,?)",
+        TradeService.keyHash(token), user.userId(), java.sql.Timestamp.from(expires));
+  }
+
+  void revoke(String token) {
+    db.update("delete from account_sessions where token_hash=?", TradeService.keyHash(token));
+  }
+
+  @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 3600000, initialDelay = 3600000)
+  void pruneSessions() {
+    db.update("delete from account_sessions where expires_at<=?", java.sql.Timestamp.from(Instant.now()));
   }
 
   String cookie(HttpServletRequest req) {
@@ -113,9 +138,18 @@ class State {
   }
 
   Room room(String id) {
+    return room(id, false);
+  }
+
+  Room lockRoom(String id) {
+    return room(id, true);
+  }
+
+  private Room room(String id, boolean lock) {
     return db
         .query(
-            "select id,host_id,title,cover_url,status,session_id from rooms where id=?",
+            "select id,host_id,title,cover_url,status,session_id from rooms where id=?"
+                + (lock ? " for update" : ""),
             (rs, n) ->
                 new Room(
                     rs.getString(1),
@@ -131,11 +165,13 @@ class State {
   }
 
   void owner(User u, Room r) {
-    if (!u.userId().equals(r.hostId())) throw new ApiError(403, "FORBIDDEN");
+    if (!u.userId().equals(r.hostId()) || !List.of("HOST", "ADMIN").contains(u.role()))
+      throw new ApiError(403, "FORBIDDEN");
   }
 
   void moderator(User u, Room r) {
-    if (!u.userId().equals(r.hostId()) && !List.of("OPERATOR", "ADMIN").contains(u.role()))
+    if (!(u.userId().equals(r.hostId()) && "HOST".equals(u.role()))
+        && !List.of("OPERATOR", "ADMIN").contains(u.role()))
       throw new ApiError(403, "FORBIDDEN");
   }
 
@@ -163,6 +199,23 @@ class State {
             user,
             java.sql.Timestamp.from(Instant.now()))
         .isEmpty();
+  }
+
+  void lockModerationRoom(String room) {
+    db.queryForObject("select id from rooms where id=? for update", String.class, room);
+  }
+
+  Instant putMute(User actor, String room, String user, Instant until, String reason, boolean keepLonger) {
+    lockModerationRoom(room);
+    if (keepLonger) {
+      var previous = db.query("select until_at from mutes where room_id=? and user_id=? for update",
+          (rs, ignored) -> rs.getTimestamp(1).toInstant(), room, user);
+      if (!previous.isEmpty() && previous.getFirst().isAfter(until)) until = previous.getFirst();
+    }
+    db.update("delete from mutes where room_id=? and user_id=?", room, user);
+    db.update("insert into mutes values (?,?,?,?)", room, user, java.sql.Timestamp.from(until), reason);
+    audit(actor, room, user, "MUTE", reason);
+    return until;
   }
 }
 
@@ -317,9 +370,14 @@ class Api {
 
   Map<String, Object> login(State.User u, HttpServletResponse r) {
     String token = UUID.randomUUID() + "-" + UUID.randomUUID();
-    s.logins.put(token, new State.Login(u, Instant.now().plus(Duration.ofHours(24))));
+    var current = tx.execute(ignored -> {
+      var account = s.lockAccount(u.userId());
+      if (s.blocked(account.userId())) throw new ApiError(403, "ACCOUNT_DISABLED");
+      s.remember(token, account, Instant.now().plus(Duration.ofHours(24)));
+      return account;
+    });
     cookie(r, token);
-    return u.json();
+    return current.json();
   }
 
   @PostMapping("/auth/register")
@@ -368,7 +426,7 @@ class Api {
   ResponseEntity<?> logout(HttpServletRequest q, HttpServletResponse r) {
     s.require(q);
     String token = s.cookie(q);
-    s.logins.remove(token);
+    s.revoke(token);
     hub.closeToken(token);
     cookie(r, "");
     return ResponseEntity.noContent().build();
@@ -423,50 +481,43 @@ class Api {
   }
 
   @PostMapping("/rooms/{id}/live-sessions")
-  synchronized ResponseEntity<?> start(
+  ResponseEntity<?> start(
       @PathVariable String id, @RequestBody Map<String, Object> b, HttpServletRequest q) {
     fields(b);
-    var r = s.room(id);
-    s.owner(s.require(q), r);
-    if (!r.status().equals("OFFLINE")) throw new ApiError(409, "STATE_CONFLICT");
+    var u = s.require(q);
     String sid = s.id();
-    tx.executeWithoutResult(
-        t -> {
-          s.db.update(
-              "insert into live_sessions values (?,?,?,?)",
-              sid,
-              id,
-              java.sql.Timestamp.from(Instant.now()),
-              null);
-          s.db.update("update rooms set status='LIVE',session_id=? where id=?", sid, id);
-        });
-    return ResponseEntity.status(201).body(snapshot(id));
+    Object result = tx.execute(t -> {
+      var r = s.lockRoom(id);
+      s.owner(u, r);
+      if (!r.status().equals("OFFLINE")) throw new ApiError(409, "STATE_CONFLICT");
+      s.db.update(
+          "insert into live_sessions(id,room_id,started_at,ended_at) values (?,?,?,?)",
+          sid, id, java.sql.Timestamp.from(Instant.now()), null);
+      s.db.update("update rooms set status='LIVE',session_id=? where id=?", sid, id);
+      return snapshot(id);
+    });
+    return ResponseEntity.status(201).body(result);
   }
 
   @DeleteMapping("/rooms/{id}/live-sessions/{sid}")
-  synchronized ResponseEntity<?> stop(
+  ResponseEntity<?> stop(
       @PathVariable String id, @PathVariable String sid, HttpServletRequest q) {
-    var r = s.room(id);
-    s.owner(s.require(q), r);
-    if (!sid.equals(r.sessionId())) throw new ApiError(409, "STATE_CONFLICT");
-    end(r, "STOPPED");
+    var u = s.require(q);
+    tx.executeWithoutResult(t -> {
+      var r = s.lockRoom(id);
+      s.owner(u, r);
+      if (!sid.equals(r.sessionId())) throw new ApiError(409, "STATE_CONFLICT");
+      endLocked(r, "OFFLINE");
+    });
+    hub.closed(id, sid, "STOPPED");
     return ResponseEntity.noContent().build();
   }
 
-  void end(State.Room r, String reason) {
-    tx.executeWithoutResult(
-        t -> {
-          s.db.update(
-              "update rooms set status=?,session_id=null where id=?",
-              reason.equals("SUSPENDED") ? "SUSPENDED" : "OFFLINE",
-              r.roomId());
-          if (r.sessionId() != null)
-            s.db.update(
-                "update live_sessions set ended_at=? where id=?",
-                java.sql.Timestamp.from(Instant.now()),
-                r.sessionId());
-        });
-    if (r.sessionId() != null) hub.closed(r.roomId(), r.sessionId(), reason);
+  void endLocked(State.Room r, String status) {
+    s.db.update("update rooms set status=?,session_id=null where id=?", status, r.roomId());
+    if (r.sessionId() != null)
+      s.db.update("update live_sessions set ended_at=? where id=? and room_id=? and ended_at is null",
+          java.sql.Timestamp.from(Instant.now()), r.sessionId(), r.roomId());
   }
 
   @ResponseStatus(HttpStatus.CREATED)
@@ -481,17 +532,7 @@ class Api {
     if (!until.isAfter(Instant.now())) throw new ApiError(400, "INVALID_REQUEST");
     if (s.db.queryForObject("select count(*) from accounts where id=?", Integer.class, target) == 0)
       throw new ApiError(404, "NOT_FOUND");
-    tx.executeWithoutResult(
-        t -> {
-          s.db.update("delete from mutes where room_id=? and user_id=?", id, target);
-          s.db.update(
-              "insert into mutes values (?,?,?,?)",
-              id,
-              target,
-              java.sql.Timestamp.from(until),
-              reason);
-          s.audit(u, id, target, "MUTE", reason);
-        });
+    tx.executeWithoutResult(t -> s.putMute(u, id, target, until, reason, false));
     return Map.of("roomId", id, "userId", target, "until", until.toString());
   }
 
@@ -502,6 +543,7 @@ class Api {
     s.moderator(u, s.room(id));
     tx.executeWithoutResult(
         t -> {
+          s.lockModerationRoom(id);
           s.db.update("delete from mutes where room_id=? and user_id=?", id, target);
           s.audit(u, id, target, "UNMUTE", null);
         });
@@ -509,39 +551,33 @@ class Api {
   }
 
   @PutMapping("/rooms/{id}/suspension")
-  synchronized ResponseEntity<?> suspend(
+  ResponseEntity<?> suspend(
       @PathVariable String id, @RequestBody Map<String, Object> b, HttpServletRequest q) {
     var u = s.require(q);
     s.operator(u);
-    var r = s.room(id);
     fields(b, "reason");
     String reason = str(b, "reason", 1, 200);
-    if (r.status().equals("SUSPENDED")) throw new ApiError(409, "STATE_CONFLICT");
-    tx.executeWithoutResult(
-        t -> {
-          s.db.update("update rooms set status='SUSPENDED',session_id=null where id=?", id);
-          if (r.sessionId() != null)
-            s.db.update(
-                "update live_sessions set ended_at=? where id=?",
-                java.sql.Timestamp.from(Instant.now()),
-                r.sessionId());
-          s.audit(u, id, null, "SUSPEND", reason);
-        });
-    if (r.sessionId() != null) hub.closed(id, r.sessionId(), "SUSPENDED");
+    String sid = tx.execute(t -> {
+      var r = s.lockRoom(id);
+      if (r.status().equals("SUSPENDED")) throw new ApiError(409, "STATE_CONFLICT");
+      endLocked(r, "SUSPENDED");
+      s.audit(u, id, null, "SUSPEND", reason);
+      return r.sessionId();
+    });
+    if (sid != null) hub.closed(id, sid, "SUSPENDED");
     return ResponseEntity.noContent().build();
   }
 
   @DeleteMapping("/rooms/{id}/suspension")
-  synchronized ResponseEntity<?> unsuspend(@PathVariable String id, HttpServletRequest q) {
+  ResponseEntity<?> unsuspend(@PathVariable String id, HttpServletRequest q) {
     var u = s.require(q);
     s.operator(u);
-    var r = s.room(id);
-    if (!r.status().equals("SUSPENDED")) throw new ApiError(409, "STATE_CONFLICT");
-    tx.executeWithoutResult(
-        t -> {
-          s.db.update("update rooms set status='OFFLINE' where id=?", id);
-          s.audit(u, id, null, "UNSUSPEND", null);
-        });
+    tx.executeWithoutResult(t -> {
+      var r = s.lockRoom(id);
+      if (!r.status().equals("SUSPENDED")) throw new ApiError(409, "STATE_CONFLICT");
+      s.db.update("update rooms set status='OFFLINE' where id=?", id);
+      s.audit(u, id, null, "UNSUSPEND", null);
+    });
     return ResponseEntity.noContent().build();
   }
 }

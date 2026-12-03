@@ -1,0 +1,150 @@
+{
+  "date": "2026-12-02",
+  "head": "80dc0e353b4250ce79ae5e1ff7cee250e5d132c5",
+  "test": "agent-service/tests/manual_p40_e2e.py",
+  "environment": "isolated MySQL, PostgreSQL and RabbitMQ; actual Java Spring Boot and Python Runtime/executor; synthetic orders and agents",
+  "javaMigration": 14,
+  "runs": [
+    {
+      "run": "parent-g3-1ddc4e9f",
+      "mysqlAndPgSchema": "agent_g3",
+      "sha256": "f3c9d11b9c28da1aa0e7f084a12d0e7f67bb7e652de893fa7e68eca0a9a7c904",
+      "status": "PASS",
+      "cases": [
+        {
+          "case": "rejected_no_write",
+          "actionId": "5baa4e21-aed3-45b0-9757-3a145a0d377f"
+        },
+        {
+          "case": "self_approval_denied",
+          "actionId": "911cce8e-cf9b-43bd-a5dd-d788eb06dfbf"
+        },
+        {
+          "case": "changed_preview_no_write",
+          "actionId": "d6ee4dde-2692-4d47-8b92-3f7b8304430c"
+        },
+        {
+          "case": "expired_no_write",
+          "actionId": "7bd2b6e0-e7dc-47d5-b78c-e335f21901d8"
+        },
+        {
+          "case": "rotated_grant_no_write",
+          "actionId": "a51e1ea1-7ad3-4ed7-a445-9f93e8ae50da"
+        },
+        {
+          "case": "approved_once_original_unchanged",
+          "actionId": "7e01cbd1-b7c7-40e9-a1df-81d99f7704b1",
+          "eventId": "9b0ad186-55b3-410c-aeef-44425ae1155e",
+          "verification": "VERIFIED",
+          "receipt": {
+            "result": "QUEUED"
+          }
+        },
+        {
+          "case": "dedicated_executor_verified",
+          "actionId": "27f5b091-8cf2-4b9c-b8da-01169388fb51",
+          "eventId": "07d909b2-f3b9-48d9-9999-5d55a8e68d04",
+          "verification": "VERIFIED",
+          "receipt": {
+            "result": "QUEUED"
+          }
+        }
+      ]
+    },
+    {
+      "run": "parent-g3-e2cd9b5f",
+      "mysqlAndPgSchema": "agent_e2e",
+      "sha256": "7d78c164b226926b3132e54f84e77529d2aebb9c9b23d746a8936521082b2ded",
+      "status": "PASS",
+      "cases": [
+        {
+          "case": "rejected_no_write",
+          "actionId": "e50a0818-1d25-4f99-a8aa-3cf1f5d54d57"
+        },
+        {
+          "case": "self_approval_denied",
+          "actionId": "05fce1ea-b51c-465e-9e8b-005956361715"
+        },
+        {
+          "case": "changed_preview_no_write",
+          "actionId": "b869c1ca-f7b0-4fa2-b757-d9c1f441cd6f"
+        },
+        {
+          "case": "expired_no_write",
+          "actionId": "fb16d46b-1412-49b8-b819-8abdc45775fd"
+        },
+        {
+          "case": "rotated_grant_no_write",
+          "actionId": "5c33c841-974b-4af5-ba4d-bd31e18758f1"
+        },
+        {
+          "case": "approved_once_original_unchanged",
+          "actionId": "f158a8d8-9851-4a36-b599-c6bca4db8bfd",
+          "eventId": "bb448bb3-0606-45c0-8352-1d479d0a4ae2",
+          "verification": "VERIFIED",
+          "receipt": {
+            "result": "QUEUED"
+          }
+        },
+        {
+          "case": "dedicated_executor_verified",
+          "actionId": "a0fa0a58-33c4-4153-9c3b-cc8a6c5f2eb6",
+          "eventId": "ab9ae111-1e75-4939-98fa-10ae62b1234c",
+          "verification": "VERIFIED",
+          "receipt": {
+            "result": "QUEUED"
+          }
+        }
+      ]
+    },
+    {
+      "run": "parent-g3-ddb4f564",
+      "mysqlAndPgSchema": "agent_e2e",
+      "sha256": "393c083d8a4ae3896d20d0d82dc5907fef4905d1e2b170ba0875ad6964d74864",
+      "status": "PASS",
+      "cases": [
+        {
+          "case": "rejected_no_write",
+          "actionId": "7a95b03b-69c3-47e2-977f-4bffc3b24dcf"
+        },
+        {
+          "case": "self_approval_denied",
+          "actionId": "b33b506b-a672-4b0c-891d-c90a88d8fb1e"
+        },
+        {
+          "case": "changed_preview_no_write",
+          "actionId": "46c32add-4212-4e7b-b260-28118d69290f"
+        },
+        {
+          "case": "expired_no_write",
+          "actionId": "d2cb4160-1770-4222-a794-152d80dbb18c"
+        },
+        {
+          "case": "rotated_grant_no_write",
+          "actionId": "54eab990-b1a9-42a2-ae7c-71efc28d7611"
+        },
+        {
+          "case": "approved_once_original_unchanged",
+          "actionId": "a2d2c4e6-0c9e-450f-ab0b-ed1e0c6aed29",
+          "eventId": "d8ed36ff-1e84-4aa6-ba67-b18e87c32d26",
+          "verification": "VERIFIED",
+          "receipt": {
+            "result": "QUEUED"
+          }
+        },
+        {
+          "case": "dedicated_executor_verified",
+          "actionId": "37fe4a55-0be5-45cf-9868-bc0a5e45a795",
+          "eventId": "365b3576-cfe9-4493-a3a5-8a8767f4d765",
+          "verification": "VERIFIED",
+          "receipt": {
+            "result": "QUEUED"
+          }
+        }
+      ],
+      "stage": "post-P50 regression",
+      "javaPackageSha256": "feef39f3bc0952a96b50e5d76ef0e2f38ed22b0d124296bdb868264f4dbb1d0a"
+    }
+  ],
+  "limit": "The duplicate-receipt case ignores the first response from the caller perspective. OS process kill and real transport loss require separate tests."
+}

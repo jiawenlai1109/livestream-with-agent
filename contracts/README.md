@@ -4,6 +4,10 @@
 
 M2 的钱包、优惠券和可靠消息使用 [M2 契约](m2.md)及 [M2 样例](m2-fixtures.json)，对应需求 v1.03。
 
+M3 的秒杀、订单与权益使用 [C3 契约及样例](m3.md)，对应需求 v1.04。
+
+P40 的补偿、重放、打赏退款及运营入口见 [M4 契约](m4.md)。
+
 ## 接入及状态
 
 部署建议 Web、API 与 WebSocket 同源，生产 HTTPS/WSS；开发代理须将 `/api` 和 `/ws` 转发到后端。账号会话采用不透明 `LS_SESSION` Cookie；登录、注册成功设置 `HttpOnly; Secure; SameSite=Lax; Path=/`，退出使其失效并清除 Cookie；`GET /api/v1/auth/session` 返回 401 时也发送清除 Cookie 的 `Set-Cookie`（原 Cookie 同域、同 Path，`Max-Age=0`），以便恢复匿名访问。Cookie 是认证凭据而不是直播会话 ID；所有 HTTP 状态变更请求（包括注册和登录）须检查 Origin 与外部请求的 scheme、host、port 精确同源，缺失或不匹配时返回 403；代理须由可信配置提供外部源，不能信任任意转发头，WebSocket 握手校验 Origin，不能接受 URL 中的凭据。开发环境如 HTTP 必须明确采用本地安全例外；测试和生产使用 TLS。过期 Cookie 的 HTTP 写请求返回 401。匿名允许查询开放房间和订阅观看，但不可发言；已登录账号角色不等于拥有任意房间，主播须为房主，运营须有相应授权。服务端对每次订阅、发言和管理操作重新校验身份与对象权限。

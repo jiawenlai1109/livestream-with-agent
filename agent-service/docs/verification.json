@@ -1,0 +1,100 @@
+{
+  "date": "2026-12-01",
+  "baselineHead": "80dc0e353b4250ce79ae5e1ff7cee250e5d132c5",
+  "baselineFilesChecked": 146,
+  "baselineFilesChanged": [],
+  "contract": {
+    "restOperations": 18,
+    "httpExamples": 14,
+    "validEvents": 8,
+    "invalidEvents": 5,
+    "toolFilters": 4,
+    "reportExamples": 1,
+    "result": "PASS"
+  },
+  "tests": {
+    "pythonCombined": {
+      "total": 20,
+      "passed": 20,
+      "skipped": 0
+    },
+    "javaDefault": {
+      "total": 52,
+      "passed": 44,
+      "skipped": 8,
+      "failures": 0,
+      "errors": 0
+    },
+    "isolatedRealJava": {
+      "p11": 1,
+      "p20": 1,
+      "p21": 1,
+      "passed": 3
+    },
+    "e2e": {
+      "status": "PASS",
+      "sourceHashSha256": "cd33093f31d101417e39bdc7162f086a33abaccf25380f77ea8eb4d357f18c88",
+      "cases": [
+        {
+          "requestedDomain": "BIZ",
+          "chosenDomain": "BIZ",
+          "taskId": "664393a4-6f8a-4f03-9dab-8a351df563d7",
+          "status": "SUCCEEDED",
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ]
+        },
+        {
+          "requestedDomain": "ORDER",
+          "chosenDomain": "ORDER",
+          "taskId": "95593aa6-378f-4930-a289-74eaaf702fcf",
+          "status": "SUCCEEDED",
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ]
+        },
+        {
+          "requestedDomain": "AUTO",
+          "chosenDomain": "BIZ",
+          "taskId": "0655b2d5-6aa3-4a3e-9076-b219feaf073d",
+          "status": "SUCCEEDED",
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "DOMAIN_COMPLETED",
+            "SUCCEEDED"
+          ]
+        },
+        {
+          "requestedDomain": "AUTO",
+          "chosenDomain": null,
+          "taskId": "3901415c-e2d9-4d92-88b1-f63a233c2d93",
+          "status": "WAITING_INPUT",
+          "eventKinds": [
+            "WAKE_RECEIVED",
+            "STARTED",
+            "ROUTED",
+            "WAITING_INPUT"
+          ]
+        }
+      ],
+      "defensiveChecks": [
+        "duplicate preserves ID",
+        "different parameters conflict 409",
+        "unauthenticated context 401",
+        "wrong domain query 403",
+        "HOST management denied 403",
+        "reserved action 404"
+      ]
+    }
+  }
+}

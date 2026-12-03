@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { RoomController } from '../src/controller.ts'
 const fixtures = JSON.parse(
   fs.readFileSync(
@@ -108,6 +109,27 @@ test('TC-02/03/04: close clears playback, denial and rate limit are visible', as
   await tick()
   assert.equal(c.snapshot.room.status, 'OFFLINE')
   c.exit()
+})
+
+test('compressed chat batches retain room and session filtering', async () => {
+  snapshots = { R1: http('enter R1') }
+  const c = new RoomController(() => {})
+  await c.open('R1')
+  current.open()
+  await tick()
+  ack(current, 'subscribed', current.sent.at(-1))
+  await tick()
+  const message = frames('TC-01 switch').find((x) => x.type === 'chat.message')
+  const payload = gzipSync(JSON.stringify({ type: 'chat.batch', items: [
+    { ...message, messageId: 'first-batched' },
+    { ...message, messageId: 'other-session', sessionId: 'old' },
+    { ...message, messageId: 'following-batched' },
+  ] }))
+  current.onmessage({ data: new Uint8Array(payload).buffer })
+  try {
+    for (let i = 0; i < 100 && c.messages.length < 2; i++) await tick()
+    assert.deepEqual(c.messages.map(item => item.messageId), ['first-batched', 'following-batched'])
+  } finally { c.exit() }
 })
 test('online count refresh updates current room and stops after exit', async () => {
   snapshots = { R1: { ...http('enter R1'), onlineCount: 1 } }

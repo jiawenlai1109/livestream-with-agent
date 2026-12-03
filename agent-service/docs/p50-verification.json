@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-02",
+  "environment": "isolated synthetic MySQL 8.4 / PostgreSQL 16 / RabbitMQ; no external model",
+  "g3_parent": ".local/agent-p40-g4/parent-g3-e2cd9b5f/result.json",
+  "p50_kill": ".local/agent-p40-g4/p50-hard-kill.json",
+  "p50_load": ".local/agent-p40-g4/p50-load-1b19cd35/result.json",
+  "load_60s_terminal_partial": 18,
+  "load_60s_running": 1,
+  "load_60s_ready": 1,
+  "backup_restore": {
+    "type": "isolated PostgreSQL pg_dump/pg_restore",
+    "matched_tasks": 6,
+    "matched_nonempty_action_receipts": 1,
+    "matched_nonempty_version_budgets": 1,
+    "rpo_rto_tested": false
+  },
+  "contract_http_fixtures": 25,
+  "real_model_quality": "NOT_RUN",
+  "independent_capacity": "NOT_RUN",
+  "browser_interaction": "NOT_RUN",
+  "python_clean_suite": "38/38",
+  "worker_cap": "8 simultaneous claims: 2 active, expired lease recovered with next fence, configuration mismatch refused",
+  "load_cap_version": "before shared worker admission cap"
+}

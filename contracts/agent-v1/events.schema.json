@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent control event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "version",
+    "aggregateId",
+    "occurredAt",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "eventType": {
+      "enum": [
+        "agent.task.requested",
+        "agent.signal.order_anomaly",
+        "agent.signal.queue_anomaly",
+        "agent.signal.system_anomaly",
+        "agent.approval.decided",
+        "agent.task.input",
+        "agent.task.cancelled",
+        "agent.task.authorization_changed"
+      ]
+    },
+    "version": {
+      "const": 1
+    },
+    "aggregateId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "taskId"
+      ],
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "grantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "caseKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "signalVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sourceEventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "actionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "kind": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "enum": [
+              "agent.task.requested",
+              "agent.task.input",
+              "agent.task.cancelled",
+              "agent.task.authorization_changed"
+            ]
+          }
+        },
+        "required": [
+          "eventType"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "taskId",
+              "grantId"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "enum": [
+              "agent.signal.order_anomaly",
+              "agent.signal.queue_anomaly",
+              "agent.signal.system_anomaly"
+            ]
+          }
+        },
+        "required": [
+          "eventType"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "taskId",
+              "grantId",
+              "caseKey",
+              "signalVersion",
+              "kind"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "enum": [
+              "agent.approval.decided"
+            ]
+          }
+        },
+        "required": [
+          "eventType"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "taskId",
+              "grantId",
+              "actionId"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

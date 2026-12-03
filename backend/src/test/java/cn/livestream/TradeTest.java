@@ -205,9 +205,9 @@ class TradeTest {
             .code());
     assertEquals(0, trade.wallet(a));
     String token = UUID.randomUUID().toString();
-    state.logins.put(
+    state.remember(
         token,
-        new State.Login(new State.User(b, "b", "VIEWER"), java.time.Instant.now().plusSeconds(60)));
+        new State.User(b, "b", "VIEWER"), java.time.Instant.now().plusSeconds(60));
     var request = new org.springframework.mock.web.MockHttpServletRequest();
     request.setCookies(new jakarta.servlet.http.Cookie("LS_SESSION", token));
     assertEquals(404, assertThrows(ApiError.class, () -> api.rechargeById(request, order)).status);

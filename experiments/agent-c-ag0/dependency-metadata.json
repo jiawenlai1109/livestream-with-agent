@@ -1,0 +1,202 @@
+{
+  "aiosqlite": {
+    "version": "0.22.1",
+    "license": null
+  },
+  "annotated-types": {
+    "version": "0.8.0",
+    "license": "MIT"
+  },
+  "anyio": {
+    "version": "4.16.0",
+    "license": "MIT"
+  },
+  "certifi": {
+    "version": "2026.11.20",
+    "license": "MPL-2.0"
+  },
+  "charset-normalizer": {
+    "version": "3.5.3",
+    "license": "MIT"
+  },
+  "distro": {
+    "version": "1.9.0",
+    "license": "Apache License, Version 2.0"
+  },
+  "h11": {
+    "version": "0.16.0",
+    "license": "MIT"
+  },
+  "httpcore": {
+    "version": "1.0.9",
+    "license": "BSD-3-Clause"
+  },
+  "httpcore2": {
+    "version": "2.17.0",
+    "license": "BSD-3-Clause"
+  },
+  "httpx": {
+    "version": "0.29.0",
+    "license": "BSD-3-Clause"
+  },
+  "httpx2": {
+    "version": "2.17.0",
+    "license": "BSD-3-Clause"
+  },
+  "idna": {
+    "version": "3.20",
+    "license": "BSD-3-Clause"
+  },
+  "jsonpatch": {
+    "version": "1.48",
+    "license": "BSD-3-Clause"
+  },
+  "jsonpointer": {
+    "version": "3.12",
+    "license": "BSD-3-Clause"
+  },
+  "langchain-core": {
+    "version": "1.8.5",
+    "license": "MIT"
+  },
+  "langchain-protocol": {
+    "version": "0.0.22",
+    "license": "MIT"
+  },
+  "langgraph": {
+    "version": "1.2.24",
+    "license": "MIT"
+  },
+  "langgraph-checkpoint": {
+    "version": "4.3.2",
+    "license": "MIT"
+  },
+  "langgraph-checkpoint-postgres": {
+    "version": "3.2.1",
+    "license": "MIT"
+  },
+  "langgraph-checkpoint-sqlite": {
+    "version": "3.1.3",
+    "license": "MIT"
+  },
+  "langgraph-prebuilt": {
+    "version": "1.1.3",
+    "license": "MIT"
+  },
+  "langgraph-sdk": {
+    "version": "0.4.14",
+    "license": "MIT"
+  },
+  "langsmith": {
+    "version": "0.16.3",
+    "license": "MIT"
+  },
+  "orjson": {
+    "version": "3.13.0",
+    "license": "MPL-2.0 AND (Apache-2.0 OR MIT)"
+  },
+  "ormsgpack": {
+    "version": "1.13.1",
+    "license": "Apache-2.0 OR MIT"
+  },
+  "packaging": {
+    "version": "26.4",
+    "license": "Apache-2.0 OR BSD-2-Clause"
+  },
+  "pika": {
+    "version": "1.5.0",
+    "license": "BSD-3-Clause"
+  },
+  "pip": {
+    "version": "24.2",
+    "license": "MIT"
+  },
+  "psutil": {
+    "version": "7.2.2",
+    "license": "BSD-3-Clause"
+  },
+  "psycopg": {
+    "version": "3.3.9",
+    "license": "LGPL-3.0-only"
+  },
+  "psycopg-binary": {
+    "version": "3.3.9",
+    "license": "LGPL-3.0-only"
+  },
+  "psycopg-pool": {
+    "version": "3.3.3",
+    "license": "LGPL-3.0-only"
+  },
+  "pydantic": {
+    "version": "2.14.4",
+    "license": "MIT"
+  },
+  "pydantic_core": {
+    "version": "2.50.5",
+    "license": "MIT"
+  },
+  "PyMySQL": {
+    "version": "1.2.4",
+    "license": "MIT"
+  },
+  "PyYAML": {
+    "version": "6.0.4",
+    "license": "MIT"
+  },
+  "requests": {
+    "version": "2.34.2",
+    "license": "Apache-2.0"
+  },
+  "requests-toolbelt": {
+    "version": "1.0.0",
+    "license": "Apache 2.0"
+  },
+  "sniffio": {
+    "version": "1.3.1",
+    "license": "MIT OR Apache-2.0"
+  },
+  "sqlite-vec": {
+    "version": "0.1.9",
+    "license": "MIT License, Apache License, Version 2.0"
+  },
+  "tenacity": {
+    "version": "9.2.1",
+    "license": "Apache-2.0"
+  },
+  "truststore": {
+    "version": "0.10.5",
+    "license": "MIT"
+  },
+  "typing_extensions": {
+    "version": "4.16.0",
+    "license": "PSF-2.0"
+  },
+  "typing-inspection": {
+    "version": "0.4.5",
+    "license": "MIT"
+  },
+  "tzdata": {
+    "version": "2026.6",
+    "license": "Apache-2.0"
+  },
+  "urllib3": {
+    "version": "2.8.0",
+    "license": "MIT"
+  },
+  "uuid_utils": {
+    "version": "0.20.0",
+    "license": "BSD-3-Clause"
+  },
+  "websockets": {
+    "version": "17.4",
+    "license": "BSD-3-Clause"
+  },
+  "xxhash": {
+    "version": "4.1.0",
+    "license": "BSD-2-Clause"
+  },
+  "zstandard": {
+    "version": "0.25.0",
+    "license": "BSD-3-Clause"
+  }
+}

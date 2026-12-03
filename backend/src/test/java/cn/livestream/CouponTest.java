@@ -175,8 +175,8 @@ class CouponTest {
     String u = user(), other = user();
     String order = (String) trade.createRecharge(u, "sim", 1000, null).get("orderId");
     String token = UUID.randomUUID().toString();
-    state.logins.put(
-        token, new State.Login(new State.User(u, "u", "VIEWER"), Instant.now().plusSeconds(60)));
+    state.remember(
+        token, new State.User(u, "u", "VIEWER"), Instant.now().plusSeconds(60));
     MockHttpServletRequest q = new MockHttpServletRequest();
     q.setCookies(new jakarta.servlet.http.Cookie("LS_SESSION", token));
     assertEquals("PAID", ((Map<?, ?>) api.simulatePayment(q, order, null)).get("status"));
@@ -215,8 +215,8 @@ class CouponTest {
     String order = (String) trade.createRecharge(u, "read-only", 1000, coupon).get("orderId");
     coupons.clock = Clock.fixed(Instant.parse("2032-01-04T16:00:00Z"), ZoneOffset.UTC);
     String token = UUID.randomUUID().toString();
-    state.logins.put(
-        token, new State.Login(new State.User(u, "u", "VIEWER"), Instant.now().plusSeconds(60)));
+    state.remember(
+        token, new State.User(u, "u", "VIEWER"), Instant.now().plusSeconds(60));
     MockHttpServletRequest req = new MockHttpServletRequest();
     req.setCookies(new jakarta.servlet.http.Cookie("LS_SESSION", token));
     api.quote(req, Map.of("originalAmountFen", 1000));

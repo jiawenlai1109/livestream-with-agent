@@ -1,9 +1,13 @@
 package cn.livestream;
 
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.LongAdder;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.*;
@@ -14,6 +18,8 @@ import org.springframework.web.socket.*;
 import org.springframework.web.socket.config.annotation.*;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
+import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
+import java.util.zip.GZIPOutputStream;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
@@ -22,14 +28,20 @@ import tools.jackson.databind.ObjectMapper;
 class SocketConfig implements WebSocketConfigurer {
   final SocketHub hub;
   final State state;
-  final Map<String, String> visitors = new ConcurrentHashMap<>();
   final Map<String, Deque<Long>> attempts = new HashMap<>();
+  private final String defaultVisitorSecret = UUID.randomUUID().toString();
 
   @Value("${ls.cookie-secure}")
   boolean secure;
 
   @Value("${ls.origin}")
   String origin;
+
+  @Value("${ls.socket.handshakes-per-minute:60}")
+  int handshakesPerMinute;
+
+  @Value("${ls.socket.visitor-secret:}")
+  String visitorSecret;
 
   SocketConfig(SocketHub h, State s) {
     hub = h;
@@ -43,13 +55,42 @@ class SocketConfig implements WebSocketConfigurer {
         .removeIf(e -> e.getValue().isEmpty() || e.getValue().peekLast() < now - 60000);
     Deque<Long> q = attempts.computeIfAbsent(ip, k -> new ArrayDeque<>());
     while (!q.isEmpty() && q.peekFirst() < now - 60000) q.removeFirst();
-    if (q.size() >= 60) return false;
+    if (q.size() >= handshakesPerMinute) return false;
     q.addLast(now);
     return true;
   }
 
+  private String signVisitor(String id) {
+    try {
+      var mac = javax.crypto.Mac.getInstance("HmacSHA256");
+      var secret = visitorSecret.isBlank() ? defaultVisitorSecret : visitorSecret;
+      mac.init(new javax.crypto.spec.SecretKeySpec(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+      return HexFormat.of().formatHex(mac.doFinal(id.getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+    } catch (java.security.GeneralSecurityException failure) {
+      throw new IllegalStateException(failure);
+    }
+  }
+
+  private String visitorId(String cookie) {
+    if (cookie == null || cookie.length() != 101 || cookie.charAt(36) != '.') return null;
+    String id = cookie.substring(0, 36);
+    if (!id.matches("[0-9a-f-]{36}")) return null;
+    return java.security.MessageDigest.isEqual(signVisitor(id).getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+        cookie.substring(37).getBytes(java.nio.charset.StandardCharsets.US_ASCII)) ? id : null;
+  }
+
   public void registerWebSocketHandlers(WebSocketHandlerRegistry r) {
     r.addHandler(hub, "/ws/v1")
+        .setHandshakeHandler(new DefaultHandshakeHandler() {
+          @Override
+          protected List<WebSocketExtension> filterRequestedExtensions(ServerHttpRequest request,
+              List<WebSocketExtension> requested, List<WebSocketExtension> supported) {
+            String protocols = request.getHeaders().getFirst("Sec-WebSocket-Protocol");
+            if (protocols != null && Arrays.stream(protocols.split(",")).map(String::trim)
+                .anyMatch(SocketHub.BATCH_PROTOCOL::equals)) return List.of();
+            return super.filterRequestedExtensions(request, requested, supported);
+          }
+        })
         .addInterceptors(
             new HandshakeInterceptor() {
               public boolean beforeHandshake(
@@ -75,26 +116,29 @@ class SocketConfig implements WebSocketConfigurer {
                     if (p.length == 2 && p[0].equals("LS_SESSION")) token = p[1];
                     if (p.length == 2 && p[0].equals("LS_VISITOR")) visitor = p[1];
                   }
-                if (token != null && state.token(token) == null) {
-                  res.setStatusCode(HttpStatus.UNAUTHORIZED);
-                  return false;
+                if (token != null) {
+                  var session = state.session(token);
+                  if (session == null) {
+                    res.setStatusCode(HttpStatus.UNAUTHORIZED);
+                    return false;
+                  }
+                  attrs.put("token", token);
+                  attrs.put("session", session);
+                  return true;
                 }
-                if (token != null) attrs.put("token", token);
-                // Anonymous IDs are server generated and bound to this handshake; not accepted from
-                // query parameters.
-                if (visitor == null || !visitors.containsKey(visitor)) {
-                  visitor = UUID.randomUUID().toString() + UUID.randomUUID();
-                  visitors.put(visitor, UUID.randomUUID().toString());
+                String id = visitorId(visitor);
+                if (id == null) {
+                  id = UUID.randomUUID().toString();
                   res.getHeaders()
                       .add(
                           HttpHeaders.SET_COOKIE,
                           "LS_VISITOR="
-                              + visitor
+                              + id + "." + signVisitor(id)
                               + "; Path=/; HttpOnly; "
                               + (secure ? "Secure; " : "")
                               + "SameSite=Lax");
                 }
-                attrs.put("visitor", visitors.get(visitor));
+                attrs.put("visitor", id);
                 return true;
               }
 
@@ -106,7 +150,7 @@ class SocketConfig implements WebSocketConfigurer {
 }
 
 @Component
-class SocketHub extends TextWebSocketHandler {
+class SocketHub extends TextWebSocketHandler implements SubProtocolCapable {
   final State state;
   final ObjectMapper json = new ObjectMapper();
 
@@ -122,86 +166,146 @@ class SocketHub extends TextWebSocketHandler {
   @Value("${ls.socket-queue-capacity:128}")
   int queueCapacity;
 
-  final Map<String, Conn> conns = new HashMap<>();
+  @Value("${ls.socket.max-connections:10000}")
+  int maxConnections;
+
+  static final String BATCH_PROTOCOL = "ls.chat-batch.v1";
+  private static final int MAX_PENDING_CHAT = 8192;
+  final Map<String, Conn> conns = new ConcurrentHashMap<>();
+  final Map<RoomKey, Set<Conn>> rooms = new ConcurrentHashMap<>();
   final Map<String, Deque<Long>> rates = new HashMap<>();
+  private final BlockingQueue<ChatFrame> pending = new ArrayBlockingQueue<>(MAX_PENDING_CHAT);
+  private final AtomicInteger connections = new AtomicInteger();
+  private final LongAdder accepted = new LongAdder();
+  private final LongAdder limited = new LongAdder();
+  private final LongAdder dropped = new LongAdder();
+  private final LongAdder sent = new LongAdder();
+  private final LongAdder slow = new LongAdder();
+  private final ObjectProvider<SocketCluster> cluster;
+  private final ChatReportProof reportProof;
+  private final ChatAcceptanceMeter chatMeter;
+
+  private record RoomKey(String room, String session) {}
+  private record ChatFrame(RoomKey room, String json) {}
+  private record Delivery(WebSocketMessage<?> message, int size) {}
 
   static class Conn {
-    WebSocketSession socket;
-    String token, identity, room, sid;
-    long last = System.currentTimeMillis();
-    Set<String> requests = new HashSet<>();
-    BlockingQueue<String> outbound;
+    final WebSocketSession socket;
+    final String token;
+    final String tokenHash;
+    final boolean batch;
+    String identity;
+    Instant expires;
+    RoomKey room;
+    volatile long last = System.currentTimeMillis();
+    final LinkedHashSet<String> requests = new LinkedHashSet<>();
+    final BlockingQueue<Delivery> outbound;
     Thread writer;
 
     Conn(WebSocketSession s, int capacity) {
       socket = s;
       outbound = new ArrayBlockingQueue<>(capacity);
       token = (String) s.getAttributes().get("token");
+      tokenHash = token == null ? null : TradeService.keyHash(token);
       identity = (String) s.getAttributes().get("visitor");
+      batch = BATCH_PROTOCOL.equals(s.getAcceptedProtocol());
     }
   }
 
-  SocketHub(State s) {
+  SocketHub(State s, ObjectProvider<SocketCluster> cluster, ChatReportProof reportProof,
+      ChatAcceptanceMeter chatMeter) {
     state = s;
+    this.cluster = cluster;
+    this.reportProof = reportProof;
+    this.chatMeter = chatMeter;
   }
 
   @Override
-  public synchronized void afterConnectionEstablished(WebSocketSession s) throws Exception {
-    if (conns.size() >= 10000) {
-      s.close(new CloseStatus(1013));
-      return;
-    }
+  public List<String> getSubProtocols() {
+    return List.of(BATCH_PROTOCOL);
+  }
+
+  @Override
+  public void afterConnectionEstablished(WebSocketSession s) throws Exception {
     s.setTextMessageSizeLimit(8192);
     Conn c = new Conn(s, queueCapacity);
     if (c.token != null) {
-      var u = state.token(c.token);
-      if (u == null) {
+      var session = (State.Session) s.getAttributes().get("session");
+      if (session == null) session = state.session(c.token);
+      if (session == null) {
         s.close(CloseStatus.POLICY_VIOLATION);
         return;
       }
-      c.identity = u.userId();
+      c.identity = session.user().userId();
+      c.expires = session.expires();
     }
-    conns.put(s.getId(), c);
-    c.writer = Thread.startVirtualThread(() -> drain(c));
+    if (connections.incrementAndGet() > maxConnections) {
+      connections.decrementAndGet();
+      s.close(new CloseStatus(1013));
+      return;
+    }
+    synchronized (c) {
+      conns.put(s.getId(), c);
+      c.writer = Thread.startVirtualThread(() -> drain(c));
+    }
   }
 
   @Override
-  public synchronized void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
-    Conn c = conns.remove(s.getId());
-    if (c != null && c.writer != null) c.writer.interrupt();
+  public void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
+    Conn c = conns.get(s.getId());
+    if (c != null) remove(c);
   }
 
-  void drop(Conn c) {
-    conns.remove(c.socket.getId());
-    if (c.writer != null) c.writer.interrupt();
+  private boolean remove(Conn c) {
+    synchronized (c) {
+      if (!conns.remove(c.socket.getId(), c)) return false;
+      leave(c);
+      connections.decrementAndGet();
+      if (c.writer != null) c.writer.interrupt();
+      for (Delivery frame : c.outbound) dropped.add(frame.size());
+      c.outbound.clear();
+      return true;
+    }
+  }
+
+  private void close(Conn c, CloseStatus status) {
+    if (!remove(c)) return;
     Thread.startVirtualThread(
         () -> {
           try {
-            c.socket.close(new CloseStatus(1013));
+            c.socket.close(status);
           } catch (IOException ignored) {
           }
         });
   }
 
   void drain(Conn c) {
+    Delivery delivery = null;
     try {
       while (c.socket.isOpen()) {
-        String message = c.outbound.take();
-        c.socket.sendMessage(new TextMessage(message));
+        delivery = c.outbound.take();
+        var message = delivery.message();
+        c.socket.sendMessage(message instanceof BinaryMessage binary
+            ? new BinaryMessage(binary.getPayload().asReadOnlyBuffer()) : message);
+        sent.add(delivery.size());
+        delivery = null;
       }
     } catch (Exception e) {
-      synchronized (this) {
-        if (conns.get(c.socket.getId()) == c) drop(c);
-      }
+      if (delivery != null) dropped.add(delivery.size());
+    } finally {
+      close(c, new CloseStatus(1013));
     }
   }
 
   void send(Conn c, Map<String, Object> v) {
-    try {
-      if (!c.outbound.offer(json.writeValueAsString(v))) drop(c);
-    } catch (Exception e) {
-      drop(c);
-    }
+    offer(c, new Delivery(new TextMessage(json.writeValueAsString(v)), 0));
+  }
+
+  private void offer(Conn c, Delivery delivery) {
+    if (c.outbound.offer(delivery)) return;
+    dropped.add(delivery.size());
+    slow.increment();
+    close(c, new CloseStatus(1013));
   }
 
   void err(Conn c, String rid, String code, String client) {
@@ -215,34 +319,46 @@ class SocketHub extends TextWebSocketHandler {
   }
 
   @Override
-  protected synchronized void handleTextMessage(WebSocketSession ws, TextMessage message)
-      throws Exception {
+  protected void handleTextMessage(WebSocketSession ws, TextMessage message) {
     Conn c = conns.get(ws.getId());
     if (c == null) return;
+    Map<String, Object> event;
+    synchronized (c) {
+      if (conns.get(ws.getId()) != c) return;
+      event = command(c, message);
+    }
+    if (event != null) emit(event);
+  }
+
+  private Map<String, Object> command(Conn c, TextMessage message) {
     c.last = System.currentTimeMillis();
-    if (c.token != null && state.token(c.token) == null) {
-      ws.close(CloseStatus.POLICY_VIOLATION);
-      conns.remove(ws.getId());
-      return;
+    if (c.expires != null && !c.expires.isAfter(Instant.now())) {
+      close(c, CloseStatus.POLICY_VIOLATION);
+      return null;
     }
     Map<String, Object> m;
     try {
       m = json.readValue(message.getPayload(), Map.class);
     } catch (Exception e) {
-      ws.close(CloseStatus.POLICY_VIOLATION);
-      return;
+      close(c, CloseStatus.POLICY_VIOLATION);
+      return null;
     }
     Object rid0 = m.get("requestId");
     if (!(rid0 instanceof String rid) || rid.isBlank()) {
-      ws.close(CloseStatus.POLICY_VIOLATION);
-      return;
+      close(c, CloseStatus.POLICY_VIOLATION);
+      return null;
     }
     String type = m.get("type") instanceof String t ? t : "";
-    String client = m.get("clientMessageId") instanceof String x ? x : null;
-    if (!c.requests.add(rid) || c.requests.size() > 10000) {
-      err(c, rid, "INVALID_REQUEST", client);
-      return;
+    if (!type.equals("ping") && c.token != null && state.token(c.token) == null) {
+      close(c, CloseStatus.POLICY_VIOLATION);
+      return null;
     }
+    String client = m.get("clientMessageId") instanceof String x ? x : null;
+    if (!c.requests.add(rid)) {
+      err(c, rid, "INVALID_REQUEST", client);
+      return null;
+    }
+    if (c.requests.size() > 256) c.requests.removeFirst();
     Set<String> fields =
         switch (type) {
           case "ping" -> Set.of("type", "requestId");
@@ -254,70 +370,76 @@ class SocketHub extends TextWebSocketHandler {
     if (!m.keySet().equals(fields)
         || m.values().stream().anyMatch(v -> !(v instanceof String) || ((String) v).isEmpty())) {
       err(c, rid, "INVALID_REQUEST", client);
-      return;
+      return null;
     }
     if (type.equals("ping")) {
       send(c, Map.of("type", "pong", "requestId", rid, "serverTime", Instant.now().toString()));
-      return;
+      return null;
     }
     String room = (String) m.get("roomId"), sid = (String) m.get("sessionId");
+    var key = new RoomKey(room, sid);
     if (type.equals("unsubscribe")) {
-      if (!Objects.equals(c.room, room) || !Objects.equals(c.sid, sid)) {
+      if (!key.equals(c.room)) {
         err(c, rid, "NOT_SUBSCRIBED", null);
-        return;
+        return null;
       }
-      c.room = null;
-      c.sid = null;
+      leave(c);
       send(c, Map.of("type", "unsubscribed", "requestId", rid, "roomId", room, "sessionId", sid));
-      return;
+      return null;
     }
     State.Room r;
     try {
       r = state.room(room);
     } catch (ApiError e) {
       err(c, rid, "STALE_SESSION", client);
-      return;
+      return null;
     }
     if (!sid.equals(r.sessionId()) || !r.status().equals("LIVE")) {
       err(c, rid, "STALE_SESSION", client);
-      return;
+      return null;
     }
     if (type.equals("subscribe")) {
       if (c.room != null) {
         err(c, rid, "ALREADY_SUBSCRIBED", null);
-        return;
+        return null;
       }
-      c.room = room;
-      c.sid = sid;
+      c.room = key;
+      rooms.compute(key, (ignored, members) -> {
+        var group = members == null ? ConcurrentHashMap.<Conn>newKeySet() : members;
+        group.add(c);
+        return group;
+      });
       send(c, Map.of("type", "subscribed", "requestId", rid, "roomId", room, "sessionId", sid));
-      return;
+      return null;
     }
     if (c.token == null) {
       err(c, rid, "UNAUTHENTICATED", client);
-      return;
+      return null;
     }
-    if (!Objects.equals(c.room, room) || !Objects.equals(c.sid, sid)) {
+    if (!key.equals(c.room)) {
       err(c, rid, "NOT_SUBSCRIBED", client);
-      return;
+      return null;
     }
     if (state.muted(room, c.identity)) {
       err(c, rid, "MUTED", client);
-      return;
+      return null;
     }
     String text = (String) m.get("text");
     if (text.isBlank() || text.codePointCount(0, text.length()) > length) {
       err(c, rid, "INVALID_MESSAGE", client);
-      return;
+      return null;
     }
-    long now = System.currentTimeMillis();
-    Deque<Long> q = rates.computeIfAbsent(c.identity, k -> new ArrayDeque<>());
-    while (!q.isEmpty() && q.peekFirst() <= now - 1000) q.removeFirst();
-    if (q.size() >= limit) {
+    if (!allowChat(c.identity)) {
+      limited.increment();
       err(c, rid, "RATE_LIMITED", client);
-      return;
+      return null;
     }
-    q.addLast(now);
     String mid = UUID.randomUUID().toString();
+    Instant acceptedAt = Instant.now();
+    String sentAt = acceptedAt.toString();
+    String evidence = reportProof.sign(new ChatReportProof.Message(mid, room, sid, c.identity, text, sentAt));
+    accepted.increment();
+    chatMeter.accept(room, sid, acceptedAt.toEpochMilli());
     send(
         c,
         Map.of(
@@ -333,8 +455,7 @@ class SocketHub extends TextWebSocketHandler {
             room,
             "sessionId",
             sid));
-    var event =
-        Map.<String, Object>of(
+    return Map.<String, Object>of(
             "type",
             "chat.message",
             "messageId",
@@ -350,62 +471,176 @@ class SocketHub extends TextWebSocketHandler {
             "text",
             text,
             "sentAt",
-            Instant.now().toString());
-    for (Conn other : new ArrayList<>(conns.values()))
-      if (room.equals(other.room) && sid.equals(other.sid)) send(other, event);
+            sentAt,
+            "reportProof",
+            evidence);
   }
 
-  synchronized int count(String room) {
-    return (int)
-        conns.values().stream()
-            .filter(c -> room.equals(c.room))
-            .map(c -> c.identity)
-            .distinct()
-            .count();
-  }
-
-  synchronized void closed(String room, String sid, String reason) {
-    for (Conn c : new ArrayList<>(conns.values()))
-      if (room.equals(c.room) && sid.equals(c.sid)) {
-        c.room = null;
-        c.sid = null;
-        send(
-            c,
-            Map.of(
-                "type",
-                "room.closed",
-                "eventId",
-                UUID.randomUUID().toString(),
-                "roomId",
-                room,
-                "sessionId",
-                sid,
-                "reason",
-                reason));
-      }
-  }
-
-  synchronized void giftDisplay(String room, String sid, Map<String, Object> event) {
-    var current = state.room(room);
-    if (!"LIVE".equals(current.status()) || !sid.equals(current.sessionId())) return;
-    for (Conn c : new ArrayList<>(conns.values()))
-      if (room.equals(c.room) && sid.equals(c.sid)) send(c, event);
-  }
-
-  synchronized void closeToken(String token) {
-    for (Conn c : new ArrayList<>(conns.values()))
-      if (token.equals(c.token)) {
-        drop(c);
-      }
-  }
-
-  @Scheduled(fixedDelay = 5000)
-  synchronized void reap() {
+  private boolean allowChat(String identity) {
     long now = System.currentTimeMillis();
-    for (Conn c : new ArrayList<>(conns.values()))
-      if (now - c.last > timeout * 1000L || (c.token != null && state.token(c.token) == null)) {
-        drop(c);
+    synchronized (rates) {
+      var queue = rates.computeIfAbsent(identity, key -> new ArrayDeque<>());
+      while (!queue.isEmpty() && queue.peekFirst() <= now - 1000) queue.removeFirst();
+      if (queue.size() >= limit) return false;
+      queue.addLast(now);
+      return true;
+    }
+  }
+
+  private void leave(Conn c) {
+    if (c.room == null) return;
+    rooms.computeIfPresent(c.room, (key, members) -> {
+      members.remove(c);
+      return members.isEmpty() ? null : members;
+    });
+    c.room = null;
+  }
+
+  private void emit(Map<String, Object> frame) {
+    receive(frame);
+    var bus = cluster.getIfAvailable();
+    if (bus != null) bus.publish(frame);
+  }
+
+  void receive(Map<String, Object> frame) {
+    var key = new RoomKey((String) frame.get("roomId"), (String) frame.get("sessionId"));
+    switch ((String) frame.get("type")) {
+      case "chat.message" -> {
+        var members = rooms.get(key);
+        if (members == null) return;
+        String text = json.writeValueAsString(frame);
+        if (members.stream().noneMatch(c -> c.batch)) {
+          broadcast(key, List.of(new Delivery(new TextMessage(text), 1)), null);
+        } else if (!pending.offer(new ChatFrame(key, text))) {
+          dropped.increment();
+        }
       }
-    rates.entrySet().removeIf(e -> e.getValue().isEmpty() || e.getValue().peekLast() < now - 1000);
+      case "gift.display" -> broadcast(key, List.of(new Delivery(new TextMessage(json.writeValueAsString(frame)), 0)), null);
+      case "room.closed" -> {
+        var members = rooms.get(key);
+        if (members == null) return;
+        var message = new Delivery(new TextMessage(json.writeValueAsString(frame)), 0);
+        for (Conn c : members) {
+          synchronized (c) {
+            if (!key.equals(c.room)) continue;
+            leave(c);
+            offer(c, message);
+          }
+        }
+      }
+      case "auth.revoked" -> {
+        for (Conn c : conns.values())
+          if (Objects.equals(c.tokenHash, frame.get("tokenHash"))) close(c, CloseStatus.POLICY_VIOLATION);
+      }
+      default -> throw new IllegalArgumentException("Unsupported socket fanout event");
+    }
+  }
+
+  @Scheduled(fixedDelay = 50, scheduler = "socketScheduler")
+  void flushChat() {
+    if (pending.isEmpty()) return;
+    var messages = new ArrayList<ChatFrame>();
+    pending.drainTo(messages, 2048);
+    var grouped = new LinkedHashMap<RoomKey, List<String>>();
+    for (ChatFrame frame : messages)
+      grouped.computeIfAbsent(frame.room(), key -> new ArrayList<>()).add(frame.json());
+    grouped.forEach((key, frames) -> {
+      for (int start = 0; start < frames.size(); start += 64) {
+        var chunk = frames.subList(start, Math.min(start + 64, frames.size()));
+        var single = chunk.stream().map(text -> new Delivery(new TextMessage(text), 1)).toList();
+        Delivery batch = single.size() == 1 ? single.getFirst() : compressedBatch(chunk);
+        broadcast(key, single, batch);
+      }
+    });
+  }
+
+  private Delivery compressedBatch(List<String> chunk) {
+    String text = "{\"type\":\"chat.batch\",\"items\":[" + String.join(",", chunk) + "]}";
+    var bytes = new ByteArrayOutputStream();
+    try (var gzip = new GZIPOutputStream(bytes)) {
+      gzip.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (IOException failure) {
+      // The backing stream is entirely in memory, but text batches remain wire compatible.
+      return new Delivery(new TextMessage(text), chunk.size());
+    }
+    return new Delivery(new BinaryMessage(bytes.toByteArray()), chunk.size());
+  }
+
+  private void broadcast(RoomKey key, List<Delivery> single, Delivery batch) {
+    var members = rooms.get(key);
+    if (members == null) return;
+    for (Conn c : members) {
+      synchronized (c) {
+        if (!key.equals(c.room)) continue;
+        if (c.batch && batch != null) {
+          offer(c, batch);
+        } else {
+          for (Delivery delivery : single) {
+            offer(c, delivery);
+            if (!key.equals(c.room)) break;
+          }
+        }
+      }
+    }
+  }
+
+  Set<String> identities(String room) {
+    var identities = new HashSet<String>();
+    rooms.forEach((key, members) -> {
+      if (room.equals(key.room()))
+        for (Conn c : members) if (c.identity != null) identities.add(c.identity);
+    });
+    return identities;
+  }
+
+  Map<String, Set<String>> presence() {
+    var snapshot = new HashMap<String, Set<String>>();
+    rooms.forEach((key, members) -> {
+      var identities = snapshot.computeIfAbsent(key.room(), ignored -> new HashSet<>());
+      for (Conn c : members) if (c.identity != null) identities.add(c.identity);
+    });
+    return snapshot;
+  }
+
+  int count(String room) {
+    var people = identities(room);
+    var bus = cluster.getIfAvailable();
+    if (bus != null) bus.addRecentPresence(room, people);
+    return people.size();
+  }
+
+  void closed(String room, String sid, String reason) {
+    emit(Map.of("type", "room.closed", "eventId", UUID.randomUUID().toString(),
+        "roomId", room, "sessionId", sid, "reason", reason));
+  }
+
+  void giftDisplay(String room, String sid, Map<String, Object> event) {
+    var current = state.room(room);
+    if ("LIVE".equals(current.status()) && sid.equals(current.sessionId())) emit(event);
+  }
+
+  void closeToken(String token) {
+    closeTokenHash(TradeService.keyHash(token));
+  }
+
+  void closeTokenHash(String hash) {
+    emit(Map.of("type", "auth.revoked", "tokenHash", hash));
+  }
+
+  Map<String, Long> metrics() {
+    return Map.of("activeConnections", (long) connections.get(), "subscribedConnections",
+        rooms.values().stream().mapToLong(Set::size).sum(), "acceptedChat", accepted.sum(),
+        "rateLimitedChat", limited.sum(), "deliveredChat", sent.sum(), "droppedChat", dropped.sum(),
+        "slowClientCloses", slow.sum(), "pendingChat", (long) pending.size());
+  }
+
+  @Scheduled(fixedDelay = 5000, scheduler = "socketScheduler")
+  void reap() {
+    long now = System.currentTimeMillis();
+    for (Conn c : conns.values())
+      if (now - c.last > timeout * 1000L) close(c, CloseStatus.GOING_AWAY);
+    synchronized (rates) {
+      rates.entrySet().removeIf(e -> e.getValue().isEmpty() || e.getValue().peekLast() < now - 1000);
+    }
   }
 }

@@ -10,11 +10,16 @@ import {
 } from 'vue'
 import type { HlsInstance } from './hls'
 import WalletPanel from './WalletPanel.vue'
+import SalePanel from './SalePanel.vue'
+import OperationsPanel from './OperationsPanel.vue'
+import GovernancePanel from './GovernancePanel.vue'
+import AgentPanel from './AgentPanel.vue'
 import {
   api,
   ApiError,
   feedback,
   RoomController,
+  type Chat,
   type User,
 } from './controller'
 const revision = ref(0)
@@ -41,12 +46,20 @@ const targetUser = ref('')
 const reason = ref('')
 const until = ref('')
 const notice = ref('')
+const reportDialog = ref<HTMLDialogElement | null>(null)
+const reportedMessage = shallowRef<Chat | null>(null)
+const reportedIds = ref(new Set<string>())
+const reportCategory = ref('ABUSE')
+const reportDetail = ref('')
+const reportFailure = ref('')
+const reporting = ref(false)
 const video = ref<HTMLVideoElement | null>(null)
 const playerError = ref('')
 const hls = shallowRef<HlsInstance | null>(null)
 const owner = computed(
   () =>
     state.value.user &&
+    state.value.user.roles.some(role => role === 'HOST' || role === 'ADMIN') &&
     state.value.snapshot?.room.hostId === state.value.user.userId,
 )
 const canCreate = computed(() =>
@@ -112,6 +125,40 @@ function send() {
   room.chat(text.value)
   if (text.value.trim()) text.value = ''
 }
+function openReport(message: Chat) {
+  reportedMessage.value = message
+  reportCategory.value = 'ABUSE'
+  reportDetail.value = ''
+  reportFailure.value = ''
+  reportDialog.value?.showModal()
+}
+async function submitReport() {
+  const message = reportedMessage.value
+  if (!message?.reportProof || reporting.value) return
+  reporting.value = true
+  reportFailure.value = ''
+  try {
+    const result = await api<{ status: string }>(`/rooms/${encodeURIComponent(message.roomId)}/chat-reports`, 'POST', {
+      messageId: message.messageId, sessionId: message.sessionId, senderId: message.userId,
+      text: message.text, sentAt: message.sentAt, proof: message.reportProof,
+      category: reportCategory.value, detail: reportDetail.value.trim(),
+    })
+    reportedIds.value.add(message.messageId)
+    notice.value = result.status === 'OPEN' ? '已收到举报，运营会查看。' : '这条弹幕已经处理。'
+    reportDialog.value?.close()
+  } catch (error) {
+    reportFailure.value = error instanceof ApiError
+      ? ({ REPORT_EXPIRED: '这条弹幕已超过举报时限。', INVALID_REPORT_PROOF: '弹幕凭证无法验证。',
+          UNAUTHENTICATED: '登录已失效，请重新登录。' }[error.code] || error.message)
+      : '举报发送失败，请重试。'
+  } finally {
+    reporting.value = false
+  }
+}
+watch(() => [state.value.user?.userId, state.value.snapshot?.sessionId].join('/'), () => {
+  reportedIds.value.clear()
+  reportDialog.value?.close()
+})
 async function createRoom() {
   try {
     const created = await api<{ roomId: string }>('/rooms', 'POST', {
@@ -319,6 +366,16 @@ onBeforeUnmount(() => {
             }}</span>
           </div>
         </div>
+        <SalePanel :key="state.user?.userId || 'guest'" :user="state.user" />
+        <GovernancePanel v-if="state.user && canSuspend" :key="state.user.userId + '-governance'"
+          :administrator="state.user.roles.includes('ADMIN')" :user-id="state.user.userId" />
+        <OperationsPanel
+          v-if="state.user?.roles.some(role => role === 'OPERATOR' || role === 'ADMIN')"
+          :key="state.user.userId + '-ops'"
+          :administrator="state.user.roles.includes('ADMIN')"
+        />
+        <AgentPanel v-if="state.user && canSuspend" :key="state.user.userId + '-agent'" :user-id="state.user.userId" :administrator="state.user.roles.includes('ADMIN')" />
+        <p v-if="!state.user" class="panel">登录后可以送礼物。</p>
         <WalletPanel
           v-if="state.user"
           :key="state.user.userId"
@@ -459,12 +516,27 @@ onBeforeUnmount(() => {
               <div class="avatar">
                 {{ message.userId.slice(0, 1).toUpperCase() }}
               </div>
-              <div>
+              <div class="message-body">
                 <strong>{{ message.userId }}</strong>
                 <p>{{ message.text }}</p>
               </div>
+              <button v-if="state.user && state.user.userId !== message.userId && message.reportProof"
+                class="message-report text-button" type="button" :disabled="reportedIds.has(message.messageId)"
+                @click="openReport(message)">{{ reportedIds.has(message.messageId) ? '已举报' : '举报弹幕' }}</button>
             </div>
           </div>
+          <dialog ref="reportDialog" class="report-dialog" aria-labelledby="report-title" @cancel="reporting && $event.preventDefault()">
+            <form v-if="reportedMessage" @submit.prevent="submitReport">
+              <h2 id="report-title">举报弹幕</h2>
+              <blockquote>{{ reportedMessage.text }}</blockquote>
+              <label>举报原因 <select v-model="reportCategory"><option value="ABUSE">辱骂骚扰</option>
+                <option value="SPAM">广告刷屏</option><option value="OTHER">其他</option></select></label>
+              <label>补充说明（选填） <textarea v-model="reportDetail" maxlength="200" rows="3" /></label>
+              <p v-if="reportFailure" class="governance-error" role="alert">{{ reportFailure }}</p>
+              <div class="actions"><button class="primary" :disabled="reporting">提交举报</button>
+                <button type="button" class="secondary" :disabled="reporting" @click="reportDialog?.close()">取消</button></div>
+            </form>
+          </dialog>
           <div
             v-if="state.gifts.length"
             class="gift-feed"
@@ -488,12 +560,13 @@ onBeforeUnmount(() => {
           </button>
           <form class="chat-form" @submit.prevent="send">
             <input
+              :disabled="!state.user"
               v-model="text"
               aria-label="聊天内容"
               placeholder="发送一条友善的消息…"
-            /><button class="send" aria-label="发送消息">↑</button>
+            /><button class="send" :disabled="!state.user" aria-label="发送消息">↑</button>
           </form>
-          <p class="chat-hint">请友善交流 · 消息仅在当前直播中可见</p>
+          <p class="chat-hint">{{ state.user ? '请友善交流 · 消息仅在当前直播中可见' : '登录后可以发送弹幕' }}</p>
         </div>
       </aside>
     </main>

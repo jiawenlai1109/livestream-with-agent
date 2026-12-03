@@ -26,6 +26,7 @@ class TradeService {
   final OutboxWriter outbox;
   final TradeCouponGateway coupons;
   final ObjectMapper json = new ObjectMapper();
+  final String sharedLock;
 
   TradeService(State s, TransactionTemplate tx, OutboxWriter outbox, TradeCouponGateway coupons) {
     this.s = s;
@@ -33,6 +34,9 @@ class TradeService {
     this.tx = tx;
     this.outbox = outbox;
     this.coupons = coupons;
+    this.sharedLock = Boolean.TRUE.equals(db.execute((org.springframework.jdbc.core.ConnectionCallback<Boolean>)
+        connection -> connection.getMetaData().getDatabaseProductName().contains("MySQL")))
+        ? " for share" : " for update";
   }
 
   static String keyHash(String value) {
@@ -109,7 +113,7 @@ class TradeService {
         "balanceCoins",
         r.get("balance_coins"),
         "status",
-        "COMPLETED",
+        "REFUNDED".equals(r.get("refund_status")) ? "REFUNDED" : "COMPLETED",
         "createdAt",
         time(r.get("created_at")));
   }
@@ -143,7 +147,8 @@ class TradeService {
           String storedKey = keyHash(key);
           var old =
               db.queryForList(
-                  "select * from gift_orders where user_id=? and idem_key=?", user, storedKey);
+                  "select g.*,f.status refund_status from gift_orders g left join gift_refunds f"
+                      + " on f.order_id=g.id where g.user_id=? and g.idem_key=?", user, storedKey);
           if (!old.isEmpty()) {
             var r = old.get(0);
             if (!room.equals(r.get("room_id"))
@@ -156,14 +161,14 @@ class TradeService {
           }
           var rooms =
               db.queryForList(
-                  "select host_id,status,session_id from rooms where id=? for update", room);
+                  "select host_id,status,session_id from rooms where id=?" + sharedLock, room);
           if (rooms.isEmpty()
               || !"LIVE".equals(rooms.get(0).get("status"))
               || !sid.equals(rooms.get(0).get("session_id")))
             throw new ApiError(409, "STALE_SESSION");
           var gifts =
               db.queryForList(
-                  "select * from gift_catalog where id=? and available=true for update", gift);
+                  "select * from gift_catalog where id=? and available=true" + sharedLock, gift);
           if (gifts.isEmpty()) throw new ApiError(409, "GIFT_UNAVAILABLE");
           var g = gifts.get(0);
           if (!version.equals(g.get("price_version"))) throw new ApiError(409, "PRICE_CHANGED");
@@ -427,6 +432,7 @@ class TradeApi {
   private static final int MAX_PAYMENT_BODY_BYTES = 8192;
   final TradeService t;
   final State s;
+  final SeckillService seckill;
   final ObjectMapper json = new ObjectMapper();
 
   @Value("${ls.payment-secret:}")
@@ -435,9 +441,10 @@ class TradeApi {
   @Value("${LS_SIM_PAYMENT_ENABLED:false}")
   boolean simulateEnabled;
 
-  TradeApi(TradeService t, State s) {
+  TradeApi(TradeService t, State s, SeckillService seckill) {
     this.t = t;
     this.s = s;
+    this.seckill = seckill;
   }
 
   String key(String k) {
@@ -566,7 +573,8 @@ class TradeApi {
   @GetMapping("/gifts/{id}")
   Object giftById(HttpServletRequest q, @PathVariable String id) {
     return t.gift(
-        t.one("select * from gift_orders where id=? and user_id=?", id, s.require(q).userId()));
+        t.one("select g.*,f.status refund_status from gift_orders g left join gift_refunds f"
+            + " on f.order_id=g.id where g.id=? and g.user_id=?", id, s.require(q).userId()));
   }
 
   @GetMapping("/gifts")
@@ -580,8 +588,8 @@ class TradeApi {
         t
             .db
             .queryForList(
-                "select * from gift_orders where user_id=? order by created_at desc,id desc limit ?"
-                    + " offset ?",
+                "select g.*,f.status refund_status from gift_orders g left join gift_refunds f"
+                    + " on f.order_id=g.id where g.user_id=? order by g.created_at desc,g.id desc limit ? offset ?",
                 u,
                 p[0],
                 p[1])
@@ -603,7 +611,9 @@ class TradeApi {
         t
             .db
             .queryForList(
-                "select * from anchor_income where host_id=? order by created_at desc,order_id desc"
+                "select a.*,coalesce(r.amount_coins,0) reversal_coins from anchor_income a"
+                    + " left join anchor_income_reversals r on r.order_id=a.order_id"
+                    + " where a.host_id=? order by a.created_at desc,a.order_id desc"
                     + " limit ? offset ?",
                 u.userId(),
                 p[0],
@@ -620,6 +630,10 @@ class TradeApi {
                         r.get("session_id"),
                         "amountCoins",
                         r.get("amount_coins"),
+                        "netCoins",
+                        ((Number) r.get("amount_coins")).longValue() + ((Number) r.get("reversal_coins")).longValue(),
+                        "reversalCoins",
+                        r.get("reversal_coins"),
                         "createdAt",
                         TradeService.time(r.get("created_at"))))
             .toList(),
@@ -736,15 +750,13 @@ class TradeApi {
     String result = str(b, "result", 20);
     if (!List.of("SUCCEEDED", "FAILED").contains(result))
       throw new ApiError(400, "INVALID_REQUEST");
-    var out =
-        t.payment(
-            new TradeService.Payment(
-                str(b, "notificationId", 100),
-                str(b, "providerPaymentId", 100),
-                str(b, "orderId", 36),
-                num(b, "amountFen", 0, 10000000),
-                str(b, "currency", 3),
-                result));
+    String orderId = str(b, "orderId", 36);
+    boolean isSeckill = seckill.ownsOrder(orderId);
+    var payment = new TradeService.Payment(
+        str(b, "notificationId", 100), str(b, "providerPaymentId", 100),
+        orderId, num(b, "amountFen", 0, isSeckill ? Long.MAX_VALUE : 10000000),
+        str(b, "currency", 3), result);
+    var out = isSeckill ? seckill.payment(payment) : t.payment(payment);
     if (out.status() != 200) throw new ApiError(out.status(), out.code());
     return Map.of("orderId", out.orderId(), "status", out.orderStatus());
   }
@@ -773,6 +785,7 @@ class GiftSentHandler implements OutboxHandler {
     var p = payload(e);
     db.queryForObject(
         "select id from gift_orders where id=? for update", String.class, p.get("orderId"));
+    if (refunded(p.get("orderId"))) return;
     if (db.queryForList("select order_id from anchor_income where order_id=?", p.get("orderId"))
         .isEmpty())
       db.update(
@@ -787,6 +800,7 @@ class GiftSentHandler implements OutboxHandler {
 
   public void afterCommit(OutboxEvent e) {
     var p = payload(e);
+    if (e.occurredAt().plusSeconds(30).isBefore(Instant.now()) || refunded(p.get("orderId"))) return;
     var frame = new LinkedHashMap<String, Object>();
     frame.put("type", "gift.display");
     frame.put("eventId", e.eventId());
@@ -795,6 +809,28 @@ class GiftSentHandler implements OutboxHandler {
       frame.put(k, p.get(k));
     frame.put("occurredAt", e.occurredAt().toString());
     hub.giftDisplay((String) p.get("roomId"), (String) p.get("sessionId"), frame);
+  }
+
+  private boolean refunded(Object id) {
+    return !db.queryForList("select order_id from gift_refunds where order_id=? and status='REFUNDED'", id).isEmpty();
+  }
+}
+
+@Component
+class GiftRefundedHandler implements OutboxHandler {
+  private final JdbcTemplate db;
+
+  GiftRefundedHandler(JdbcTemplate db) { this.db = db; }
+
+  public String eventType() { return "gift.refunded"; }
+
+  public void handle(OutboxEvent event) {
+    String id = event.aggregateId();
+    db.queryForObject("select id from gift_orders where id=? for update", String.class, id);
+    if (db.queryForList("select 1 from anchor_income_reversals where order_id=?", id).isEmpty())
+      db.update("insert into anchor_income_reversals(order_id,amount_coins,created_at)"
+          + " select a.order_id,-a.amount_coins,? from anchor_income a join gift_refunds f"
+          + " on f.order_id=a.order_id where a.order_id=? and f.status='REFUNDED'", TradeService.ts(event.occurredAt()), id);
   }
 }
 

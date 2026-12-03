@@ -2,6 +2,7 @@ package cn.livestream.outbox;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -12,6 +13,7 @@ import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -26,10 +28,15 @@ public class OutboxRelay {
   private final JdbcTemplate jdbc;
   private final RabbitTemplate rabbit;
   private final ObjectMapper json = new ObjectMapper();
+  private final int batchSize;
 
-  public OutboxRelay(JdbcTemplate jdbc, RabbitTemplate rabbit) {
+  private record Publication(String id, String token, CorrelationData correlation, long deadline) {}
+
+  public OutboxRelay(JdbcTemplate jdbc, RabbitTemplate rabbit,
+      @Value("${ls.messaging.batch-size:40}") int batchSize) {
     this.jdbc = jdbc;
     this.rabbit = rabbit;
+    this.batchSize = Math.clamp(batchSize, 1, 120);
   }
 
   @Scheduled(fixedDelayString = "${ls.messaging.poll-delay-ms:1000}")
@@ -39,17 +46,23 @@ public class OutboxRelay {
       List<String> ids =
           jdbc.queryForList(
               "SELECT event_id FROM outbox_events WHERE status='PENDING' AND next_attempt_at<=? AND"
-                  + " (lease_until IS NULL OR lease_until<?) ORDER BY next_attempt_at LIMIT 20",
+                  + " (lease_until IS NULL OR lease_until<?) ORDER BY next_attempt_at LIMIT ?",
               String.class,
               Timestamp.from(now),
-              Timestamp.from(now));
-      for (String id : ids) publish(id);
+              Timestamp.from(now),
+              batchSize);
+      var submitted = new ArrayList<Publication>();
+      for (String id : ids) {
+        Publication publication = submit(id);
+        if (publication != null) submitted.add(publication);
+      }
+      for (Publication publication : submitted) finish(publication);
     } catch (Exception e) {
       log.warn("Outbox poll failed: {}", e.toString());
     }
   }
 
-  void publish(String id) {
+  private Publication submit(String id) {
     String token = UUID.randomUUID().toString();
     Instant now = Instant.now();
     int claimed =
@@ -62,7 +75,7 @@ public class OutboxRelay {
             id,
             Timestamp.from(now),
             Timestamp.from(now));
-    if (claimed == 0) return;
+    if (claimed == 0) return null;
     try {
       OutboxEvent event =
           jdbc.queryForObject(
@@ -99,7 +112,19 @@ public class OutboxRelay {
           event.eventType(),
           new Message(json.writeValueAsBytes(body), properties),
           correlation);
-      var confirm = correlation.getFuture().get(5, TimeUnit.SECONDS);
+      return new Publication(id, token, correlation, System.nanoTime() + TimeUnit.SECONDS.toNanos(5));
+    } catch (Exception error) {
+      reschedule(id, token, error);
+      return null;
+    }
+  }
+
+  private void finish(Publication publication) {
+    String id = publication.id();
+    String token = publication.token();
+    CorrelationData correlation = publication.correlation();
+    try {
+      var confirm = correlation.getFuture().get(Math.max(0, publication.deadline() - System.nanoTime()), TimeUnit.NANOSECONDS);
       var returned = correlation.getReturned();
       if (returned != null)
         throw new IllegalStateException("Publish returned: " + returned.getReplyText());
@@ -111,18 +136,27 @@ public class OutboxRelay {
           Timestamp.from(Instant.now()),
           id,
           token);
-    } catch (Exception e) {
-      log.warn("Outbox publish {} failed: {}", id, e.toString());
-      String error = e.toString();
+    } catch (Exception error) {
+      reschedule(id, token, error);
+    }
+  }
+
+  private void reschedule(String id, String token, Exception failure) {
+      log.warn("Outbox publish {} failed: {}", id, failure.toString());
+      String error = failure.toString();
       if (error.length() > 1000) error = error.substring(0, 1000);
+      int failures = jdbc.queryForList("SELECT attempts FROM outbox_events WHERE event_id=? AND lease_token=?",
+          Integer.class, id, token).stream().findFirst().orElse(0) + 1;
+      String next = failures >= 8 ? "DEAD" : "PENDING";
+      if (next.equals("DEAD")) log.error("Outbox publish retry exhausted for event {}", id);
       jdbc.update(
           "UPDATE outbox_events SET"
-              + " attempts=attempts+1,next_attempt_at=?,last_error=?,lease_token=NULL,lease_until=NULL"
+              + " status=?,attempts=attempts+1,next_attempt_at=?,last_error=?,lease_token=NULL,lease_until=NULL"
               + " WHERE event_id=? AND lease_token=?",
-          Timestamp.from(Instant.now().plusSeconds(5)),
+          next,
+          Timestamp.from(Instant.now().plusSeconds(Math.min(60, 1L << Math.min(failures - 1, 6)))),
           error,
           id,
           token);
-    }
   }
 }

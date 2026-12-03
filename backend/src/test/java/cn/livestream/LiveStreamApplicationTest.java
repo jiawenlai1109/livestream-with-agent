@@ -151,14 +151,14 @@ class LiveStreamApplicationTest {
     state.db.update("insert into rooms values (?,?,?,?,?,?)", r1, h, "one", null, "LIVE", s1);
     state.db.update("insert into rooms values (?,?,?,?,?,?)", r2, h, "two", null, "LIVE", s2);
     state.db.update(
-        "insert into live_sessions values (?,?,?,?)",
+        "insert into live_sessions(id,room_id,started_at,ended_at) values (?,?,?,?)",
         s1,
         r1,
         java.sql.Timestamp.from(Instant.now()),
         null);
-    state.logins.put("a", new State.Login(state.user("alice_test"), Instant.now().plusSeconds(60)));
-    state.logins.put("b", new State.Login(state.user("bob_test"), Instant.now().plusSeconds(60)));
-    state.logins.put("h", new State.Login(state.user("host_test"), Instant.now().plusSeconds(60)));
+    state.remember("a", state.user("alice_test"), Instant.now().plusSeconds(60));
+    state.remember("b", state.user("bob_test"), Instant.now().plusSeconds(60));
+    state.remember("h", state.user("host_test"), Instant.now().plusSeconds(60));
     Wire wa = new Wire("a"), wb = new Wire("b"), anon = new Wire(null);
     hub.afterConnectionEstablished(wa);
     hub.afterConnectionEstablished(wb);
@@ -255,8 +255,8 @@ class LiveStreamApplicationTest {
         "HOST");
     state.db.update(
         "insert into rooms values (?,?,?,?,?,?)", room, host, "race", null, "OFFLINE", null);
-    state.logins.put(
-        "race", new State.Login(state.user("race_host"), Instant.now().plusSeconds(60)));
+    state.remember(
+        "race", state.user("race_host"), Instant.now().plusSeconds(60));
     var gate = new java.util.concurrent.CountDownLatch(1);
     var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
     try {

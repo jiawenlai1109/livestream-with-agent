@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://livestream.invalid/contracts/websocket.schema.json",
-  "title": "M1 WebSocket frames",
+  "title": "LiveStream WebSocket frames",
   "oneOf": [
     {
       "type": "object",
@@ -225,51 +225,7 @@
       "additionalProperties": false
     },
     {
-      "type": "object",
-      "properties": {
-        "type": {
-          "const": "chat.message"
-        },
-        "messageId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "clientMessageId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "roomId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "sessionId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "userId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "text": {
-          "type": "string",
-          "minLength": 1
-        },
-        "sentAt": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "type",
-        "messageId",
-        "clientMessageId",
-        "roomId",
-        "sessionId",
-        "userId",
-        "text",
-        "sentAt"
-      ],
-      "additionalProperties": false
+      "$ref": "#/$defs/chatMessage"
     },
     {
       "type": "object",
@@ -335,6 +291,80 @@
         "message"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "chat.batch"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/chatMessage"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "items"
+      ],
+      "additionalProperties": false
     }
-  ]
+  ],
+  "$defs": {
+    "chatMessage": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "chat.message"
+        },
+        "messageId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clientMessageId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sentAt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reportProof": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        }
+      },
+      "required": [
+        "type",
+        "messageId",
+        "clientMessageId",
+        "roomId",
+        "sessionId",
+        "userId",
+        "text",
+        "sentAt"
+      ],
+      "additionalProperties": false
+    }
+  }
 }

@@ -4,11 +4,14 @@ P = pathlib.Path(__file__).resolve().parent
 api = json.loads((P / 'openapi.json').read_text(encoding='utf-8-sig'))
 ws = json.loads((P / 'websocket.schema.json').read_text(encoding='utf-8-sig'))
 fixtures = json.loads((P / 'fixtures.json').read_text(encoding='utf-8-sig'))
-def check(value, schema):
+def resolve(schema, document):
     if '$ref' in schema:
-        target = api
+        target = document
         for part in schema['$ref'][2:].split('/'): target = target[part]
-        return check(value, target)
+        return target
+    return schema
+def check(value, schema, document=api):
+    schema = resolve(schema, document)
     if 'const' in schema: assert value == schema['const']
     if 'enum' in schema: assert value in schema['enum']
     types = schema.get('type', [])
@@ -19,9 +22,10 @@ def check(value, schema):
         assert set(schema.get('required', [])) <= value.keys(), (value, schema)
         if schema.get('additionalProperties') is False: assert value.keys() <= schema.get('properties', {}).keys(), value
         for k, v in value.items():
-            if k in schema.get('properties', {}): check(v, schema['properties'][k])
+            if k in schema.get('properties', {}): check(v, schema['properties'][k], document)
     if isinstance(value, list):
-        for v in value: check(v, schema['items'])
+        assert schema.get('minItems', 0) <= len(value) <= schema.get('maxItems', 10**9)
+        for v in value: check(v, schema['items'], document)
     if isinstance(value, str):
         assert len(value) >= schema.get('minLength', 0)
         assert len(value) <= schema.get('maxLength', 10**9)
@@ -42,12 +46,17 @@ for item in fixtures['http']:
     if 'request' in item: check(item['request'], operation['requestBody']['content']['application/json']['schema'])
     if 'response' in item: check(item['response'], operation['responses'][str(item['status'])]['content']['application/json']['schema'])
     else: assert item['status'] == 204
+ws_variants = [resolve(schema, ws) for schema in ws['oneOf']]
 for case in fixtures['websocket']:
     for entry in case['frames']:
         assert entry['direction'] in ('client', 'server')
-        variants = [s for s in ws['oneOf'] if s['properties']['type']['const'] == entry['frame']['type']]
+        variants = [s for s in ws_variants if s['properties']['type']['const'] == entry['frame']['type']]
         assert len(variants) == 1
-        check(entry['frame'], variants[0])
-assert len({s['properties']['type']['const'] for s in ws['oneOf']}) == len(ws['oneOf'])
+        check(entry['frame'], variants[0], ws)
+assert len({s['properties']['type']['const'] for s in ws_variants}) == len(ws_variants)
+chat = next(entry['frame'] for case in fixtures['websocket'] for entry in case['frames']
+            if entry['frame']['type'] == 'chat.message')
+batch = next(schema for schema in ws_variants if schema['properties']['type']['const'] == 'chat.batch')
+check({'type': 'chat.batch', 'items': [chat, dict(chat, messageId='next')]}, batch, ws)
 assert {'TC-01 switch', 'TC-02 reconnect and stopped', 'TC-03 denial', 'TC-04 2 per second; length limit 5'} <= {x['case'] for x in fixtures['websocket']}
 print('PASS: JSON parsed; local refs, HTTP fixture schemas, WS frame schemas and TC-01–04 case presence checked')

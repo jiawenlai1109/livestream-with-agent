@@ -1,0 +1,1049 @@
+{
+  "events": [
+    {
+      "eventId": "event-001",
+      "eventType": "agent.task.requested",
+      "version": 1,
+      "aggregateId": "task-001",
+      "occurredAt": "2026-12-01T02:00:00Z",
+      "payload": {
+        "taskId": "task-001",
+        "grantId": "grant-001"
+      }
+    },
+    {
+      "eventId": "event-002",
+      "eventType": "agent.approval.decided",
+      "version": 1,
+      "aggregateId": "task-001",
+      "occurredAt": "2026-12-01T02:05:00Z",
+      "payload": {
+        "taskId": "task-001",
+        "actionId": "action-001",
+        "grantId": "grant-001"
+      }
+    },
+    {
+      "eventId": "event-003",
+      "eventType": "agent.signal.order_anomaly",
+      "version": 1,
+      "aggregateId": "task-001",
+      "occurredAt": "2026-12-01T02:00:00Z",
+      "payload": {
+        "taskId": "task-001",
+        "grantId": "grant-001",
+        "caseKey": "case-001",
+        "signalVersion": 1,
+        "kind": "ORDER_ANOMALY"
+      }
+    },
+    {
+      "eventId": "event-004",
+      "eventType": "agent.signal.queue_anomaly",
+      "version": 1,
+      "aggregateId": "task-001",
+      "occurredAt": "2026-12-01T02:00:00Z",
+      "payload": {
+        "taskId": "task-001",
+        "grantId": "grant-001",
+        "caseKey": "case-001",
+        "signalVersion": 1,
+        "kind": "OUTBOX_DEAD"
+      }
+    },
+    {
+      "eventId": "event-005",
+      "eventType": "agent.signal.system_anomaly",
+      "version": 1,
+      "aggregateId": "task-001",
+      "occurredAt": "2026-12-01T02:00:00Z",
+      "payload": {
+        "taskId": "task-001",
+        "grantId": "grant-001",
+        "caseKey": "case-001",
+        "signalVersion": 1,
+        "kind": "SYSTEM_ANOMALY"
+      }
+    },
+    {
+      "eventId": "event-006",
+      "eventType": "agent.task.input",
+      "version": 1,
+      "aggregateId": "task-001",
+      "occurredAt": "2026-12-01T02:00:00Z",
+      "payload": {
+        "taskId": "task-001",
+        "grantId": "grant-001"
+      }
+    },
+    {
+      "eventId": "event-007",
+      "eventType": "agent.task.cancelled",
+      "version": 1,
+      "aggregateId": "task-001",
+      "occurredAt": "2026-12-01T02:00:00Z",
+      "payload": {
+        "taskId": "task-001",
+        "grantId": "grant-001"
+      }
+    },
+    {
+      "eventId": "event-008",
+      "eventType": "agent.task.authorization_changed",
+      "version": 1,
+      "aggregateId": "task-001",
+      "occurredAt": "2026-12-01T02:00:00Z",
+      "payload": {
+        "taskId": "task-001",
+        "grantId": "grant-001"
+      }
+    }
+  ],
+  "cases": {
+    "empty": {
+      "items": [],
+      "complete": true
+    },
+    "retryable": {
+      "code": "UPSTREAM_UNAVAILABLE",
+      "message": "Temporary failure",
+      "requestId": "req-001"
+    },
+    "conflict": {
+      "code": "IDEMPOTENCY_CONFLICT",
+      "message": "Key reused with different parameters",
+      "requestId": "req-002"
+    },
+    "rejected": {
+      "actionId": "action-001",
+      "status": "REJECTED",
+      "version": 2
+    },
+    "expired": {
+      "actionId": "action-002",
+      "status": "EXPIRED",
+      "version": 2
+    },
+    "unknown": {
+      "actionId": "action-003",
+      "status": "APPROVED",
+      "receipt": "UNKNOWN"
+    }
+  },
+  "invalidEvents": [
+    {
+      "name": "unknown version",
+      "event": {
+        "eventId": "event-001",
+        "eventType": "agent.task.requested",
+        "version": 2,
+        "aggregateId": "task-001",
+        "occurredAt": "2026-12-01T02:00:00Z",
+        "payload": {
+          "taskId": "task-001",
+          "grantId": "grant-001"
+        }
+      }
+    },
+    {
+      "name": "missing grant",
+      "event": {
+        "eventId": "event-001",
+        "eventType": "agent.task.requested",
+        "version": 1,
+        "aggregateId": "task-001",
+        "occurredAt": "2026-12-01T02:00:00Z",
+        "payload": {
+          "taskId": "task-001"
+        }
+      }
+    },
+    {
+      "name": "invalid approval",
+      "event": {
+        "eventId": "event-002",
+        "eventType": "agent.approval.decided",
+        "version": 1,
+        "aggregateId": "task-001",
+        "occurredAt": "2026-12-01T02:05:00Z",
+        "payload": {
+          "taskId": "task-001"
+        }
+      }
+    },
+    {
+      "name": "signal missing case",
+      "event": {
+        "eventId": "event-003",
+        "eventType": "agent.signal.order_anomaly",
+        "version": 1,
+        "aggregateId": "task-001",
+        "occurredAt": "2026-12-01T02:00:00Z",
+        "payload": {
+          "taskId": "task-001",
+          "grantId": "grant-001"
+        }
+      }
+    },
+    {
+      "name": "unexpected field",
+      "event": {
+        "eventId": "event-001",
+        "eventType": "agent.task.requested",
+        "version": 1,
+        "aggregateId": "task-001",
+        "occurredAt": "2026-12-01T02:00:00Z",
+        "payload": {
+          "taskId": "task-001",
+          "grantId": "grant-001",
+          "password": "synthetic-forbidden"
+        }
+      }
+    }
+  ],
+  "http": [
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/tasks",
+      "status": 202,
+      "request": {
+        "clientRequestId": "browser-key",
+        "prompt": "synthetic business metrics",
+        "domain": "BIZ",
+        "filters": {
+          "from": "2026-11-24T00:00:00Z",
+          "to": "2026-12-01T00:00:00Z"
+        }
+      },
+      "response": {
+        "taskId": "task-001",
+        "domain": "BIZ",
+        "prompt": "synthetic business metrics",
+        "status": "QUEUED",
+        "version": 1
+      }
+    },
+    {
+      "name": "duplicate same task",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/tasks",
+      "status": 202,
+      "request": {
+        "clientRequestId": "browser-key",
+        "prompt": "synthetic business metrics",
+        "domain": "BIZ",
+        "filters": {
+          "from": "2026-11-24T00:00:00Z",
+          "to": "2026-12-01T00:00:00Z"
+        }
+      },
+      "response": {
+        "taskId": "task-001",
+        "domain": "BIZ",
+        "prompt": "synthetic business metrics",
+        "status": "QUEUED",
+        "version": 1
+      }
+    },
+    {
+      "name": "duplicate conflict",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/tasks",
+      "status": 409,
+      "request": {
+        "clientRequestId": "browser-key",
+        "prompt": "changed",
+        "domain": "BIZ",
+        "filters": {
+          "from": "2026-11-24T00:00:00Z",
+          "to": "2026-12-01T00:00:00Z"
+        }
+      },
+      "response": {
+        "code": "CONFLICT",
+        "message": "Synthetic rejection",
+        "requestId": "req-001"
+      }
+    },
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/api/v1/ops/agent/tasks",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "taskId": "task-001",
+            "domain": "BIZ",
+            "prompt": "synthetic business metrics",
+            "status": "QUEUED",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "get with runtime",
+      "method": "GET",
+      "path": "/api/v1/ops/agent/tasks/task-001",
+      "status": 200,
+      "response": {
+        "taskId": "task-001",
+        "domain": "BIZ",
+        "prompt": "synthetic business metrics",
+        "status": "QUEUED",
+        "version": 1,
+        "runtime": {
+          "available": true,
+          "task": {
+            "taskId": "task-001",
+            "status": "SUCCEEDED",
+            "graphVersion": 1,
+            "result": {
+              "status": "SUCCEEDED",
+              "summary": "Synthetic metrics",
+              "evidence": [],
+              "metrics": {
+                "gift_gross_coins": 100
+              },
+              "limitations": [
+                "Synthetic"
+              ]
+            },
+            "updatedAt": "2026-12-01T02:00:00Z"
+          }
+        }
+      }
+    },
+    {
+      "name": "get before delivery",
+      "method": "GET",
+      "path": "/api/v1/ops/agent/tasks/task-001",
+      "status": 200,
+      "response": {
+        "taskId": "task-001",
+        "domain": "BIZ",
+        "prompt": "synthetic business metrics",
+        "status": "QUEUED",
+        "version": 1,
+        "runtime": {
+          "available": false
+        }
+      }
+    },
+    {
+      "name": "cancel",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/tasks/task-001/cancel",
+      "status": 200,
+      "request": {
+        "expectedVersion": 1
+      },
+      "response": {
+        "taskId": "task-001",
+        "domain": "BIZ",
+        "prompt": "synthetic business metrics",
+        "status": "CANCELLED",
+        "version": 2
+      }
+    },
+    {
+      "name": "get context",
+      "method": "GET",
+      "path": "/internal/agent/v1/tasks/task-001/context",
+      "status": 200,
+      "response": {
+        "taskId": "task-001",
+        "domain": "BIZ",
+        "prompt": "synthetic business metrics",
+        "status": "QUEUED",
+        "version": 1,
+        "grantId": "grant-001",
+        "filters": {
+          "from": "2026-11-24T00:00:00Z",
+          "to": "2026-12-01T00:00:00Z"
+        },
+        "expiresAt": "2026-12-01T04:00:00Z",
+        "ownerRef": "operator-001",
+        "allowedTools": [
+          "get_business_metrics"
+        ],
+        "inputs": []
+      }
+    },
+    {
+      "name": "read empty",
+      "method": "POST",
+      "path": "/internal/agent/v1/tasks/task-001/queries/get_business_metrics",
+      "status": 200,
+      "request": {
+        "grantId": "grant-001",
+        "filters": {
+          "from": "2026-11-24T00:00:00Z",
+          "to": "2026-12-01T00:00:00Z"
+        }
+      },
+      "response": {
+        "items": [],
+        "complete": true
+      }
+    },
+    {
+      "name": "read retry",
+      "method": "POST",
+      "path": "/internal/agent/v1/tasks/task-001/queries/get_business_metrics",
+      "status": 503,
+      "request": {
+        "grantId": "grant-001",
+        "filters": {
+          "from": "2026-11-24T00:00:00Z",
+          "to": "2026-12-01T00:00:00Z"
+        }
+      },
+      "response": {
+        "code": "TOOL_UNAVAILABLE",
+        "message": "Synthetic rejection",
+        "requestId": "req-001"
+      }
+    },
+    {
+      "name": "wrong scope",
+      "method": "POST",
+      "path": "/internal/agent/v1/tasks/task-001/queries/get_order_diagnostics",
+      "status": 403,
+      "request": {
+        "grantId": "grant-001",
+        "filters": {
+          "kind": "gift",
+          "orderId": "order-001"
+        }
+      },
+      "response": {
+        "code": "FORBIDDEN",
+        "message": "Synthetic rejection",
+        "requestId": "req-001"
+      }
+    },
+    {
+      "name": "runtime task",
+      "method": "GET",
+      "path": "/internal/runtime/v1/tasks/task-001",
+      "status": 200,
+      "response": {
+        "taskId": "task-001",
+        "status": "SUCCEEDED",
+        "graphVersion": 1,
+        "result": {
+          "status": "SUCCEEDED",
+          "summary": "Synthetic metrics",
+          "evidence": [],
+          "metrics": {
+            "gift_gross_coins": 100
+          },
+          "limitations": [
+            "Synthetic"
+          ]
+        },
+        "updatedAt": "2026-12-01T02:00:00Z"
+      }
+    },
+    {
+      "name": "runtime progress",
+      "method": "GET",
+      "path": "/internal/runtime/v1/tasks/task-001/events",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": 1,
+            "kind": "STARTED",
+            "details": {},
+            "createdAt": "2026-12-01T02:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reserved approval rejected",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/actions/action-001/decision",
+      "status": 404,
+      "request": {
+        "expectedVersion": 1,
+        "decision": "REJECT",
+        "reason": "synthetic"
+      },
+      "response": {
+        "code": "NOT_FOUND",
+        "message": "Synthetic rejection",
+        "requestId": "req-001"
+      }
+    },
+    {
+      "name": "owner event proxy",
+      "method": "GET",
+      "path": "/api/v1/ops/agent/tasks/task-001/events",
+      "status": 200,
+      "response": {
+        "available": true,
+        "items": [
+          {
+            "id": 1,
+            "kind": "ROUTED",
+            "details": {
+              "domain": "MULTI"
+            },
+            "createdAt": "2026-12-01T02:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "structured amendment",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/tasks/task-001/input",
+      "status": 200,
+      "request": {
+        "expectedVersion": 1,
+        "domain": "ORDER",
+        "filters": {
+          "kind": "gift",
+          "orderId": "order-001"
+        }
+      },
+      "response": {
+        "taskId": "task-001",
+        "domain": "ORDER",
+        "prompt": "synthetic",
+        "status": "QUEUED",
+        "version": 2,
+        "filters": {
+          "kind": "gift",
+          "orderId": "order-001"
+        }
+      }
+    },
+    {
+      "name": "draft proposal",
+      "method": "POST",
+      "path": "/internal/agent/v1/tasks/task-001/actions",
+      "status": 200,
+      "request": {
+        "grantId": "grant-001",
+        "proposalKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "type": "OUTBOX_REPLAY",
+        "eventId": "event-001",
+        "eventType": "seckill.entitlement.requested",
+        "previewFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "evidenceRefs": []
+      },
+      "response": {
+        "actionId": "action-001",
+        "taskId": "task-001",
+        "eventId": "event-001",
+        "previewFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "applicantId": "operator-001",
+        "approverId": null,
+        "reason": "",
+        "expiresAt": "2026-12-01T02:30:00Z",
+        "receipt": null,
+        "verification": "UNKNOWN",
+        "status": "DRAFT",
+        "version": 1
+      }
+    },
+    {
+      "name": "submit owner application",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/actions/action-001/submit",
+      "status": 200,
+      "request": {
+        "expectedVersion": 1,
+        "content": "synthetic reason"
+      },
+      "response": {
+        "actionId": "action-001",
+        "taskId": "task-001",
+        "eventId": "event-001",
+        "previewFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "applicantId": "operator-001",
+        "approverId": null,
+        "reason": "synthetic reason",
+        "expiresAt": "2026-12-01T02:30:00Z",
+        "receipt": null,
+        "verification": "UNKNOWN",
+        "status": "PENDING_REVIEW",
+        "version": 2
+      }
+    },
+    {
+      "name": "independent approval",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/actions/action-001/decision",
+      "status": 200,
+      "request": {
+        "expectedVersion": 2,
+        "decision": "APPROVE",
+        "reason": "synthetic review"
+      },
+      "response": {
+        "actionId": "action-001",
+        "taskId": "task-001",
+        "eventId": "event-001",
+        "previewFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "applicantId": "operator-001",
+        "approverId": "admin-001",
+        "reason": "synthetic reason",
+        "expiresAt": "2026-12-01T02:30:00Z",
+        "receipt": null,
+        "verification": "UNKNOWN",
+        "status": "APPROVED",
+        "version": 3
+      }
+    },
+    {
+      "name": "accepted original replay",
+      "method": "POST",
+      "path": "/internal/agent/v1/actions/action-001/execute",
+      "status": 202,
+      "response": {
+        "actionId": "action-001",
+        "taskId": "task-001",
+        "eventId": "event-001",
+        "previewFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "applicantId": "operator-001",
+        "approverId": "admin-001",
+        "reason": "synthetic reason",
+        "expiresAt": "2026-12-01T02:30:00Z",
+        "receipt": {
+          "result": "QUEUED"
+        },
+        "verification": "UNKNOWN",
+        "status": "ACCEPTED",
+        "version": 4
+      }
+    },
+    {
+      "name": "repeated stable receipt",
+      "method": "POST",
+      "path": "/internal/agent/v1/actions/action-001/execute",
+      "status": 202,
+      "response": {
+        "actionId": "action-001",
+        "taskId": "task-001",
+        "eventId": "event-001",
+        "previewFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "applicantId": "operator-001",
+        "approverId": "admin-001",
+        "reason": "synthetic reason",
+        "expiresAt": "2026-12-01T02:30:00Z",
+        "receipt": {
+          "result": "QUEUED"
+        },
+        "verification": "UNKNOWN",
+        "status": "ACCEPTED",
+        "version": 4
+      }
+    },
+    {
+      "name": "rejected decision",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/actions/action-001/decision",
+      "status": 200,
+      "request": {
+        "expectedVersion": 2,
+        "decision": "REJECT",
+        "reason": "synthetic review"
+      },
+      "response": {
+        "actionId": "action-001",
+        "taskId": "task-001",
+        "eventId": "event-001",
+        "previewFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "applicantId": "operator-001",
+        "approverId": "admin-001",
+        "reason": "synthetic reason",
+        "expiresAt": "2026-12-01T02:30:00Z",
+        "receipt": null,
+        "verification": "UNKNOWN",
+        "status": "REJECTED",
+        "version": 3
+      }
+    },
+    {
+      "name": "expired action",
+      "method": "GET",
+      "path": "/api/v1/ops/agent/actions/action-001",
+      "status": 200,
+      "response": {
+        "actionId": "action-001",
+        "taskId": "task-001",
+        "eventId": "event-001",
+        "previewFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "applicantId": "operator-001",
+        "approverId": null,
+        "reason": "",
+        "expiresAt": "2026-12-01T02:30:00Z",
+        "receipt": null,
+        "verification": "UNKNOWN",
+        "status": "EXPIRED",
+        "version": 4
+      }
+    },
+    {
+      "name": "invalidated action",
+      "method": "GET",
+      "path": "/api/v1/ops/agent/actions/action-001",
+      "status": 200,
+      "response": {
+        "actionId": "action-001",
+        "taskId": "task-001",
+        "eventId": "event-001",
+        "previewFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "applicantId": "operator-001",
+        "approverId": null,
+        "reason": "",
+        "expiresAt": "2026-12-01T02:30:00Z",
+        "receipt": null,
+        "verification": "UNKNOWN",
+        "status": "INVALIDATED",
+        "version": 4
+      }
+    },
+    {
+      "name": "self approval denied",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/actions/action-001/decision",
+      "status": 403,
+      "request": {
+        "expectedVersion": 2,
+        "decision": "APPROVE",
+        "reason": "synthetic review"
+      },
+      "response": {
+        "code": "FORBIDDEN",
+        "message": "Synthetic rejection",
+        "requestId": "req-002"
+      }
+    },
+    {
+      "name": "owned task without conversation",
+      "method": "GET",
+      "path": "/api/v1/ops/agent/conversations",
+      "status": 200,
+      "query": {
+        "taskId": "0ad45505-d7c6-4c18-82d9-dff511ee77ff"
+      },
+      "response": {
+        "conversation": null
+      }
+    },
+    {
+      "name": "open order conversation",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/conversations",
+      "status": 200,
+      "request": {
+        "taskId": "0ad45505-d7c6-4c18-82d9-dff511ee77ff"
+      },
+      "response": {
+        "conversationId": "93d83793-a268-4e0a-9aee-ce62f50dfeb7",
+        "anchorTaskId": "0ad45505-d7c6-4c18-82d9-dff511ee77ff",
+        "orderKind": "seckill",
+        "orderId": "sample-order",
+        "turns": [
+          {
+            "turnNumber": 1,
+            "taskId": "0ad45505-d7c6-4c18-82d9-dff511ee77ff",
+            "prompt": "检查秒杀订单权益是否到账",
+            "createdAt": "2026-12-01T02:00:00Z"
+          }
+        ],
+        "olderBefore": null
+      }
+    },
+    {
+      "name": "create same-order followup",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/conversations/93d83793-a268-4e0a-9aee-ce62f50dfeb7/turns",
+      "status": 202,
+      "request": {
+        "clientRequestId": "retry-key-1",
+        "prompt": "刚才那笔现在到账了吗？"
+      },
+      "response": {
+        "taskId": "289d620c-90a2-42d6-a49f-8c1e6b1d7a80",
+        "domain": "ORDER",
+        "prompt": "刚才那笔现在到账了吗？",
+        "status": "QUEUED",
+        "version": 1,
+        "filters": {
+          "kind": "seckill",
+          "orderId": "sample-order"
+        }
+      }
+    },
+    {
+      "name": "retry same-order followup",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/conversations/93d83793-a268-4e0a-9aee-ce62f50dfeb7/turns",
+      "status": 202,
+      "request": {
+        "clientRequestId": "retry-key-1",
+        "prompt": "刚才那笔现在到账了吗？"
+      },
+      "response": {
+        "taskId": "289d620c-90a2-42d6-a49f-8c1e6b1d7a80",
+        "domain": "ORDER",
+        "prompt": "刚才那笔现在到账了吗？",
+        "status": "QUEUED",
+        "version": 1,
+        "filters": {
+          "kind": "seckill",
+          "orderId": "sample-order"
+        }
+      }
+    },
+    {
+      "name": "lookup by a linked followup task",
+      "method": "GET",
+      "path": "/api/v1/ops/agent/conversations",
+      "status": 200,
+      "query": {
+        "taskId": "289d620c-90a2-42d6-a49f-8c1e6b1d7a80"
+      },
+      "response": {
+        "conversation": {
+          "conversationId": "93d83793-a268-4e0a-9aee-ce62f50dfeb7",
+          "anchorTaskId": "0ad45505-d7c6-4c18-82d9-dff511ee77ff",
+          "orderKind": "seckill",
+          "orderId": "sample-order",
+          "turns": [
+            {
+              "turnNumber": 1,
+              "taskId": "0ad45505-d7c6-4c18-82d9-dff511ee77ff",
+              "prompt": "检查秒杀订单权益是否到账",
+              "createdAt": "2026-12-01T02:00:00Z"
+            },
+            {
+              "turnNumber": 2,
+              "taskId": "289d620c-90a2-42d6-a49f-8c1e6b1d7a80",
+              "prompt": "刚才那笔现在到账了吗？",
+              "createdAt": "2026-12-01T02:07:00Z"
+            }
+          ],
+          "olderBefore": null
+        }
+      }
+    },
+    {
+      "name": "read previous conversation page",
+      "method": "GET",
+      "path": "/api/v1/ops/agent/conversations/93d83793-a268-4e0a-9aee-ce62f50dfeb7",
+      "status": 200,
+      "query": {
+        "before": 2
+      },
+      "response": {
+        "conversationId": "93d83793-a268-4e0a-9aee-ce62f50dfeb7",
+        "anchorTaskId": "0ad45505-d7c6-4c18-82d9-dff511ee77ff",
+        "orderKind": "seckill",
+        "orderId": "sample-order",
+        "turns": [
+          {
+            "turnNumber": 1,
+            "taskId": "0ad45505-d7c6-4c18-82d9-dff511ee77ff",
+            "prompt": "检查秒杀订单权益是否到账",
+            "createdAt": "2026-12-01T02:00:00Z"
+          }
+        ],
+        "olderBefore": null
+      }
+    },
+    {
+      "name": "reject session for an unsupported task scope",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/conversations",
+      "status": 400,
+      "request": {
+        "taskId": "0ad45505-d7c6-4c18-82d9-dff511ee77ff"
+      },
+      "response": {
+        "code": "INVALID_REQUEST",
+        "message": "Request rejected",
+        "requestId": "example-request"
+      }
+    },
+    {
+      "name": "hide conversation belonging to another owner",
+      "method": "GET",
+      "path": "/api/v1/ops/agent/conversations/93d83793-a268-4e0a-9aee-ce62f50dfeb7",
+      "status": 404,
+      "response": {
+        "code": "NOT_FOUND",
+        "message": "Resource not found",
+        "requestId": "example-request"
+      }
+    },
+    {
+      "name": "reject changed prompt with reused followup request ID",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/conversations/93d83793-a268-4e0a-9aee-ce62f50dfeb7/turns",
+      "status": 409,
+      "request": {
+        "clientRequestId": "retry-key-1",
+        "prompt": "更新的问题"
+      },
+      "response": {
+        "code": "CONFLICT",
+        "message": "Conflicting request",
+        "requestId": "example-request"
+      }
+    },
+    {
+      "name": "reject changing a linked task to a different order",
+      "method": "POST",
+      "path": "/api/v1/ops/agent/tasks/289d620c-90a2-42d6-a49f-8c1e6b1d7a80/input",
+      "status": 409,
+      "request": {
+        "expectedVersion": 1,
+        "domain": "ORDER",
+        "filters": {
+          "kind": "seckill",
+          "orderId": "different-order"
+        }
+      },
+      "response": {
+        "code": "CONVERSATION_SCOPE_LOCKED",
+        "message": "Conversation order scope is fixed",
+        "requestId": "example-request"
+      }
+    }
+  ],
+  "toolFilters": [
+    {
+      "schema": "BizFilters",
+      "value": {
+        "from": "2026-11-24T00:00:00Z",
+        "to": "2026-12-01T00:00:00Z"
+      }
+    },
+    {
+      "schema": "OrderFilters",
+      "value": {
+        "kind": "gift",
+        "orderId": "order-001"
+      }
+    },
+    {
+      "schema": "OrderFilters",
+      "value": {
+        "kind": "recharge",
+        "orderIds": [
+          "order-001",
+          "order-002"
+        ]
+      }
+    },
+    {
+      "schema": "OrderFilters",
+      "value": {
+        "kind": "seckill",
+        "from": "2026-11-24T00:00:00Z",
+        "to": "2026-12-01T00:00:00Z"
+      }
+    },
+    {
+      "schema": "SysFilters",
+      "value": {}
+    },
+    {
+      "schema": "SysFilters",
+      "value": {
+        "from": "2026-12-01T01:00:00Z",
+        "to": "2026-12-01T01:15:00Z"
+      }
+    },
+    {
+      "schema": "SysFilters",
+      "value": {
+        "roomId": "room-001",
+        "sessionId": "session-001",
+        "from": "2026-12-01T01:00:00Z",
+        "to": "2026-12-01T01:15:00Z"
+      }
+    },
+    {
+      "schema": "MqFilters",
+      "value": {
+        "eventId": "event-001"
+      }
+    },
+    {
+      "schema": "MqFilters",
+      "value": {
+        "aggregateId": "order-001"
+      }
+    },
+    {
+      "schema": "MqFilters",
+      "value": {
+        "kind": "CONSUMER",
+        "from": "2026-12-01T01:00:00Z",
+        "to": "2026-12-01T01:15:00Z"
+      }
+    },
+    {
+      "schema": "CrossPlan",
+      "value": {
+        "domains": [
+          {
+            "domain": "ORDER",
+            "filters": {
+              "kind": "seckill",
+              "orderId": "order-001"
+            }
+          },
+          {
+            "domain": "MQ",
+            "filters": {
+              "eventId": "event-001"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "reports": [
+    {
+      "status": "SUCCEEDED",
+      "summary": "Synthetic metrics",
+      "evidence": [],
+      "metrics": {
+        "gift_gross_coins": 100
+      },
+      "limitations": [
+        "Synthetic"
+      ]
+    },
+    {
+      "status": "PARTIAL",
+      "summary": "Synthetic delivery diagnosis",
+      "evidence": [],
+      "metrics": {},
+      "limitations": [
+        "Queue telemetry unavailable"
+      ],
+      "suggestions": [
+        {
+          "action": "OUTBOX_REPLAY",
+          "eventId": "event-001",
+          "eventType": "seckill.entitlement.requested",
+          "previewFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "reason": "Diagnostic draft only"
+        }
+      ]
+    }
+  ]
+}

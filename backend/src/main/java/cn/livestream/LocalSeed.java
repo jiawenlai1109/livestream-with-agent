@@ -11,9 +11,10 @@ class LocalSeed {
   ApplicationRunner seed(State state, Environment env) {
     return args -> {
       if (!Boolean.parseBoolean(env.getProperty("LS_SEED_ENABLED", "false"))) return;
-      for (String role : new String[] {"HOST", "OPERATOR"}) {
+      for (String role : new String[] {"HOST", "OPERATOR", "ADMIN"}) {
         String name = env.getProperty("LS_SEED_" + role + "_USERNAME");
         String password = env.getProperty("LS_SEED_" + role + "_PASSWORD");
+        if (role.equals("ADMIN") && name == null && password == null) continue;
         if (name == null
             || password == null
             || name.length() < 3

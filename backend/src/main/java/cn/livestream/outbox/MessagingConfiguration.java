@@ -43,10 +43,25 @@ public class MessagingConfiguration {
   }
 
   @Bean
+  Binding giftRefundedBinding(Queue livestreamQueue, TopicExchange livestreamExchange) {
+    return BindingBuilder.bind(livestreamQueue).to(livestreamExchange).with("gift.refunded");
+  }
+
+  @Bean
   Binding paymentBinding(Queue livestreamQueue, TopicExchange livestreamExchange) {
     return BindingBuilder.bind(livestreamQueue)
         .to(livestreamExchange)
         .with("payment.recharge.succeeded");
+  }
+
+  @Bean
+  Binding reservationBinding(Queue livestreamQueue, TopicExchange livestreamExchange) {
+    return BindingBuilder.bind(livestreamQueue).to(livestreamExchange).with("seckill.reservation.created");
+  }
+
+  @Bean
+  Binding entitlementBinding(Queue livestreamQueue, TopicExchange livestreamExchange) {
+    return BindingBuilder.bind(livestreamQueue).to(livestreamExchange).with("seckill.entitlement.requested");
   }
 
   @Bean
@@ -67,11 +82,14 @@ public class MessagingConfiguration {
   }
 
   @Bean
-  SimpleRabbitListenerContainerFactory outboxListenerFactory(ConnectionFactory factory) {
+  SimpleRabbitListenerContainerFactory outboxListenerFactory(ConnectionFactory factory,
+      @org.springframework.beans.factory.annotation.Value("${ls.messaging.consumer-concurrency:1}") int consumers,
+      @org.springframework.beans.factory.annotation.Value("${ls.messaging.prefetch:16}") int prefetch) {
     SimpleRabbitListenerContainerFactory result = new SimpleRabbitListenerContainerFactory();
     result.setConnectionFactory(factory);
     result.setAcknowledgeMode(AcknowledgeMode.MANUAL);
-    result.setPrefetchCount(1);
+    result.setConcurrentConsumers(Math.max(1, consumers));
+    result.setPrefetchCount(Math.max(1, prefetch));
     result.setMissingQueuesFatal(false);
     return result;
   }
